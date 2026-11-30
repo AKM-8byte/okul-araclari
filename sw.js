@@ -1,6 +1,6 @@
 // Okul Araçları — service worker
 // Yeni araç/dosya eklenince PRECACHE listesine ekleyin ve VERSION değerini artırın.
-const VERSION = 'oa-v3';
+const VERSION = 'oa-v4';
 const PRECACHE = [
   "./",
   "index.html",

@@ -73,6 +73,8 @@ function render() {
 
 $('#form').addEventListener('input', e => {
   const t = e.target;
+  // Sayı kutuları min/max dışına çıkamaz (ör. 1000 boş satır yazılıp sayfa kilitlenmesin)
+  if (t.type === 'number' && t.value !== '') { const v = Math.max(+t.min || 0, Math.min(+t.max || 999, +t.value || 0)); if (String(v) !== t.value) t.value = v; }
   if (t.dataset.k) { S[t.dataset.k] = t.type === 'range' ? +t.value : t.value; OA.markDate(S, t.dataset.k, t.value); if (t.dataset.k === 'rowH') $('#rhVal').textContent = S.rowH + ' px'; }
   else if (t.dataset.cu != null) S.customs[+t.dataset.cu] = t.value;
   else if (t.dataset.cls) S.classes = t.checked ? [...S.classes, t.dataset.cls] : S.classes.filter(x => x !== t.dataset.cls);

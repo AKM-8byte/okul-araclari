@@ -1,8 +1,9 @@
 """Google Fonts'tan latin + latin-ext woff2 dosyalarını indirip assets/fonts-ekstra.css üretir.
 
-Kullanım (proje kökünden): python scripts/fontlari-indir.py . "ikon1,ikon2,..."
-İkon listesi araclar/duyuru.html içindeki ICONS dizisidir; ikon eklenince yeniden çalıştırın
-ve sw.js içindeki VERSION değerini artırın."""
+Kullanım (proje kökünden): python scripts/fontlari-indir.py .
+İkonlar kendiliğinden toplanır: assets/js/duyuru.js içindeki ICONS dizisi + aşağıdaki EXTRA_ICONS
+(ana sayfa simgeleri, assets/js/index.js). Yeni ikon kullanınca bu betiği yeniden çalıştırın ve
+sw.js içindeki VERSION değerini artırın; yoksa yeni ikon internetsiz görünmez."""
 import re, sys, urllib.request, pathlib
 
 ROOT = pathlib.Path(sys.argv[1])
@@ -14,7 +15,11 @@ FAMILIES = ('family=Baloo+2:wght@700;800&family=Merriweather:wght@700;900&family
             '&family=Bebas+Neue&family=Archivo+Black&family=Playfair+Display:wght@700;900'
             '&family=Caveat:wght@600;700&family=Fredoka:wght@500;600;700&family=Righteous'
             '&family=Patrick+Hand&family=Great+Vibes&display=swap')
-ICONS = sorted(set(sys.argv[2].split(',')))
+EXTRA_ICONS = ['chair', 'calculate', 'table_chart', 'view_timeline', 'event', 'fact_check', 'meeting_room', 'casino', 'timer',
+               'calendar_view_week', 'scoreboard', 'shield_person', 'mail', 'how_to_reg', 'history', 'search', 'install_mobile', 'arrow_forward', 'description']
+_duyuru = (ROOT / 'assets' / 'js' / 'duyuru.js').read_text(encoding='utf-8')
+_block = re.search(r'const ICONS = \[(.*?)\];', _duyuru, re.S).group(1)
+ICONS = sorted(set(re.findall(r"'([a-z_0-9]+)'", _block)) | set(EXTRA_ICONS) | set(filter(None, (sys.argv[2] if len(sys.argv) > 2 else '').split(','))))
 ICON_Q = ('family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0'
           f'&icon_names={",".join(ICONS)}&display=block')
 

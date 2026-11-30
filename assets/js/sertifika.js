@@ -49,8 +49,8 @@ function people() {
 function renderForm() {
   $('#types').innerHTML = Object.entries(TYPES).map(([k, [ic, n]]) => `<button class="opt ${S.type === k ? 'on' : ''}" data-type="${k}"><span>${ic}</span>${n}</button>`).join('');
   $('#designs').innerHTML = Object.entries(DESIGNS).map(([k, [ic, n]]) => `<button class="opt ${S.design === k ? 'on' : ''}" data-design="${k}"><span>${ic}</span>${n}</button>`).join('');
-  $('#accents').innerHTML = ACCENTS.map(a => `<button data-acc="${a}" class="${S.accent === a ? 'on' : ''}" style="background:${a}"></button>`).join('') + `<input type="color" data-k="accent" value="${S.accent}">`;
-  $('#emojis').innerHTML = EMOJIS.map(e => `<button data-emoji="${e}" class="${S.emoji === e ? 'on' : ''}">${e || '∅'}</button>`).join('');
+  $('#accents').innerHTML = ACCENTS.map((a, i) => `<button data-acc="${a}" class="${S.accent === a ? 'on' : ''}" style="background:${a}" aria-label="${i + 1}. renk" aria-pressed="${S.accent === a}"></button>`).join('') + `<input type="color" data-k="accent" value="${S.accent}" aria-label="Kendi rengini seç">`;
+  $('#emojis').innerHTML = EMOJIS.map(e => `<button data-emoji="${e}" class="${S.emoji === e ? 'on' : ''}" aria-label="${e ? 'Rozet ' + e : 'Rozet yok'}" aria-pressed="${S.emoji === e}">${e || '∅'}</button>`).join('');
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === S.mode));
   $('#dereceBox').style.display = S.type === 'derece' ? '' : 'none';
   if (S.mode === 'tek') {
@@ -95,11 +95,23 @@ function certHTML(p) {
     </div>`;
 }
 
+// Uzun ad ya da açıklama belgeye sığmazsa yazılar adım adım küçültülür (okul adı ve imzalar kesilmesin)
+function fitCerts(root) {
+  let shrunk = 0;
+  root?.querySelectorAll('.cert .inner').forEach(inner => {
+    let k = 1;
+    inner.style.setProperty('--k', k);
+    while (inner.scrollHeight > inner.clientHeight + 1 && k > 0.55) { k -= 0.05; inner.style.setProperty('--k', k.toFixed(2)); }
+    if (k < 1) shrunk++;
+  });
+  return shrunk;
+}
 function renderPreview() {
   const list = people();
   S.page = Math.min(S.page, Math.max(0, list.length - 1));
   $('#cnt').textContent = `${list.length} belge`;
   OA.renderPaper($('#stage'), certHTML(list[S.page] || { name: '' }), { orient: 'landscape', margin: '0' });
+  fitCerts($('#stage'));
   $('#pager').innerHTML = list.length > 1 ? `<button class="btn sm" data-pg="-1">‹</button> ${S.page + 1} / ${list.length} · ${esc(list[S.page].name)} <button class="btn sm" data-pg="1">›</button>` : '';
 }
 function renderAll() { renderForm(); renderPreview(); }
@@ -132,7 +144,16 @@ $('#pager').addEventListener('click', e => { const b = e.target.closest('[data-p
 $('#btnPrint').onclick = () => {
   const list = people().filter(p => p.name);
   if (!list.length) return OA.toast('Önce belge verilecek kişiyi yazın');
+  if (list.length > 1 && !confirm(`${list.length} belge (${list.length} sayfa) yazdırılacak. Devam edilsin mi?
+
+İpucu: yazdırma penceresinde önce birkaç sayfayı kontrol edin ya da "PDF olarak kaydet"i seçin.`)) return;
   OA.renderPaper(null, list.map(certHTML).join(''), { orient: 'landscape', margin: '0' });
+  // Yazdırma alanı ekranda gizli; ölçebilmek için kısa süre görünmez bir yerde açılır
+  const ph = document.querySelector('.print-holder');
+  ph.style.cssText = 'display:block!important;position:absolute;left:-99999px;top:0';
+  const shrunk = fitCerts(ph);
+  ph.style.cssText = '';
+  if (shrunk) OA.toast(`${shrunk} belgede uzun yazı sığsın diye küçültüldü`, { ms: 4000 });
   // Önizleme ancak yazdırma bitince tek sayfaya döner; aksi halde bazı tarayıcılar yalnızca ilk belgeyi basar
   window.addEventListener('afterprint', renderPreview, { once: true });
   window.print();

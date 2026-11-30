@@ -57,19 +57,45 @@
     store.set('oa.theme', root.dataset.theme);
   }
 
+  const PAGE_ICONS = {
+    sira: 'chair', yoklama: 'fact_check', secici: 'casino', grup: 'groups', zamanlayici: 'timer', 'not-cizelgesi': 'table_chart',
+    'not-hesapla': 'calculate', 'sinav-puan': 'scoreboard', 'sinav-plani': 'meeting_room', 'ders-programi': 'calendar_view_week',
+    'yillik-plan': 'view_timeline', nobet: 'shield_person', 'belirli-gunler': 'event', duyuru: 'campaign', sertifika: 'workspace_premium',
+    'resmi-yazi': 'mail', tutanak: 'edit_note', katilim: 'how_to_reg', siniflar: 'school'
+  };
   // Sayfanın en üstüne site çubuğunu ekler; help verilirse ❔ düğmesi rehberi açar
   function topbar({ emoji, title, home = '../index.html', help, about } = {}) {
+    // Ana sayfadaki "Son kullandıklarınız" için açılan araç kaydedilir
+    if (title) {
+      const page = location.pathname.split('/').pop();
+      store.set('oa.home.recent', [page, ...store.get('oa.home.recent', []).filter(p => p !== page)].slice(0, 4));
+    }
     const bar = document.createElement('header');
     bar.className = 'topbar no-print';
+    // Başlık simgesi ana sayfadaki araç simgesiyle aynıdır (yerel Material Symbols); bulunamazsa emoji kalır
+    const page = location.pathname.split('/').pop().replace('.html', '');
+    const ic = PAGE_ICONS[page];
+    const head = ic ? `<span class="mi page-ic" aria-hidden="true">${ic}</span>` : emoji ? emoji + ' ' : '';
     bar.innerHTML = `
-      <a class="brand" href="${home}" title="Ana sayfa"><span class="brand-ic">🎒</span><span class="brand-txt">Okul Araçları</span></a>
-      ${title ? `<span class="crumb">›</span><h1 class="page-title">${emoji ? emoji + ' ' : ''}${esc(title)}</h1>` : ''}
+      <a class="brand" href="${home}" title="Ana sayfa"><img class="brand-ic" src="${home.replace('index.html', '')}assets/icons/icon-192.png" alt=""><span class="brand-txt">Okul Araçları</span></a>
+      ${title ? `<span class="crumb">›</span><h1 class="page-title">${head}${esc(title)}</h1>` : ''}
       <span class="spacer"></span>
       ${about ? '<button class="icon-btn" data-about title="Hakkında" aria-label="Hakkında">ℹ️</button>' : ''}
       ${help ? '<button class="icon-btn" data-help title="Nasıl kullanılır?" aria-label="Nasıl kullanılır?">❔</button>' : ''}
       <button class="icon-btn" data-backup title="Yedekle / geri yükle" aria-label="Yedekle / geri yükle">💾</button>
       <button class="icon-btn" data-theme-btn title="Açık / koyu tema" aria-label="Açık / koyu tema">🌗</button>`;
     document.body.prepend(bar);
+    // Telefonda önizleme formun çok altında kalır: yazdırma düğmesi olan araçlarda altta sabit bir çubuk çıkar
+    setTimeout(() => {
+      const pr = document.getElementById('btnPrint'), view = document.querySelector('#stage, #doc, .paper-stage');
+      if (!pr || !view || document.querySelector('.mbar')) return;
+      const mb = document.createElement('div');
+      mb.className = 'mbar no-print';
+      mb.innerHTML = '<button class="btn" data-mprev>👁️ Önizleme</button><button class="btn primary" data-mprint>🖨️ Yazdır / PDF</button>';
+      mb.querySelector('[data-mprev]').onclick = () => view.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      mb.querySelector('[data-mprint]').onclick = () => pr.click();
+      document.body.appendChild(mb);
+    }, 0);
     bar.querySelector('[data-theme-btn]').onclick = toggleTheme;
     bar.querySelector('[data-backup]').onclick = backupDialog;
     if (about) bar.querySelector('[data-about]').onclick = aboutDialog;

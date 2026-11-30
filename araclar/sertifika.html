@@ -35,11 +35,11 @@
   .cert .inner{position:absolute;inset:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 80px}
   .cert .okul{font-weight:800;letter-spacing:.16em;text-transform:uppercase;font-size:15px;color:#555}
   .cert .badge{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font-size:44px;margin:14px 0 6px;background:color-mix(in srgb,var(--acc) 16%,#fff);border:3px solid var(--acc)}
-  .cert .title{font-size:62px;font-weight:900;line-height:1.05;color:var(--acc);margin:6px 0}
-  .cert .sub{font-size:18px;color:#555;font-weight:700;margin-top:6px}
-  .cert .name{font-size:54px;margin:4px 0 2px;color:#1f1f1f;line-height:1.15}
+  .cert .title{font-size:calc(62px * var(--k, 1));font-weight:900;line-height:1.05;color:var(--acc);margin:6px 0}
+  .cert .sub{font-size:calc(18px * var(--k, 1));color:#555;font-weight:700;margin-top:6px}
+  .cert .name{font-size:calc(54px * var(--k, 1));margin:4px 0 2px;color:#1f1f1f;line-height:1.15}
   .cert .cls{font-weight:800;color:#666;font-size:16px}
-  .cert .text{font-size:18px;line-height:1.6;max-width:760px;margin:14px auto 0;color:#333}
+  .cert .text{font-size:calc(18px * var(--k, 1));line-height:1.6;max-width:760px;margin:14px auto 0;color:#333}
   .cert .foot{display:flex;justify-content:space-around;align-items:flex-end;width:100%;margin-top:34px;gap:30px}
   .cert .sg{min-width:200px;text-align:center;font-size:15px}
   .cert .sg .ln{border-top:1.5px solid #555;margin-bottom:6px;margin-top:40px}
@@ -50,7 +50,7 @@
   .d-klasik{background:#fffaf0;border:16px solid var(--acc)}
   .d-klasik .inner{border:3px double var(--acc);outline:1px solid color-mix(in srgb,var(--acc) 50%,#fff);outline-offset:-10px}
   .d-klasik .title{font-family:"Playfair Display",serif;letter-spacing:.04em}
-  .d-klasik .name{font-family:"Great Vibes",cursive;font-size:66px}
+  .d-klasik .name{font-family:"Great Vibes",cursive;font-size:calc(66px * var(--k, 1))}
   .d-klasik .text,.d-klasik .sub{font-family:"Playfair Display",serif;font-weight:700}
   .d-klasik .orn{position:absolute;font-size:38px;color:var(--acc)}
 
@@ -58,18 +58,18 @@
   .d-modern::before{content:"";position:absolute;left:0;top:0;bottom:0;width:90px;background:linear-gradient(180deg,var(--acc),color-mix(in srgb,var(--acc) 50%,#000))}
   .d-modern::after{content:"";position:absolute;right:-120px;bottom:-120px;width:340px;height:340px;border-radius:50%;background:color-mix(in srgb,var(--acc) 12%,#fff)}
   .d-modern .inner{left:120px;z-index:1}
-  .d-modern .title{text-transform:uppercase;letter-spacing:.12em;font-size:52px}
+  .d-modern .title{text-transform:uppercase;letter-spacing:.12em;font-size:calc(52px * var(--k, 1))}
   .d-modern .name{font-weight:900;color:var(--acc)}
 
   .d-cocuk{background:#fffdf5;border:14px dashed var(--acc);border-radius:40px;font-family:"Baloo 2","Nunito",sans-serif}
-  .d-cocuk .title{font-family:"Baloo 2",sans-serif;font-size:66px}
+  .d-cocuk .title{font-family:"Baloo 2",sans-serif;font-size:calc(66px * var(--k, 1))}
   .d-cocuk .name{font-family:"Baloo 2",sans-serif;font-weight:800}
   .d-cocuk .star{position:absolute;font-size:26px}
 
   .d-resmi{background:#fff;border:3px solid var(--acc);font-family:"Times New Roman",Times,serif}
   .d-resmi .inner{border:1px solid var(--acc);inset:20px}
-  .d-resmi .title{font-family:"Times New Roman",serif;font-size:52px;letter-spacing:.06em;text-transform:uppercase}
-  .d-resmi .name{font-family:"Times New Roman",serif;font-weight:700;font-size:46px}
+  .d-resmi .title{font-family:"Times New Roman",serif;font-size:calc(52px * var(--k, 1));letter-spacing:.06em;text-transform:uppercase}
+  .d-resmi .name{font-family:"Times New Roman",serif;font-weight:700;font-size:calc(46px * var(--k, 1))}
   .d-resmi .okul{font-family:"Times New Roman",serif;letter-spacing:.06em}
   @media print{.print-holder .paper.cert{width:297mm;height:209mm;padding:0}}
 </style>

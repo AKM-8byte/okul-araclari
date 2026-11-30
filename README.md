@@ -40,7 +40,13 @@ Müdürler, öğretmenler ve öğrenciler için hazırlanmış, **tarayıcıda �
 Üç yol var; üçü de çevrimdışı çalışır.
 
 **1. Taşınabilir (Windows, kurulum yok)**
-Depoyu ZIP olarak indirin (Code → Download ZIP), klasörü istediğiniz yere (USB bellek dahil) çıkarın ve `Baslat.bat` dosyasına çift tıklayın. Edge veya Chrome ile uygulama penceresi açılır. Veriler klasördeki `veri/` dizininde saklanır, klasörü taşıyınca verileriniz de taşınır. Pencereyi kapatınca yerel sunucu da kapanır.
+1. Sayfanın üstündeki yeşil **Code** düğmesine, sonra **Download ZIP**'e tıklayın.
+2. İnen ZIP dosyasına sağ tıklayıp **Tümünü ayıkla**'yı seçin (ZIP'in içinden doğrudan çalıştırmayın). Klasörü istediğiniz yere, USB belleğe de koyabilirsiniz.
+3. Klasördeki `Baslat.bat` dosyasına çift tıklayın. Windows "Bilgisayarınız korundu" (SmartScreen) uyarısı gösterirse **Ek bilgi → Yine de çalıştır**'a basın; dosya yalnızca bu klasördeki uygulamayı bilgisayarınızda (127.0.0.1) açar, internete bağlanmaz.
+
+Edge veya Chrome ile uygulama penceresi açılır. Veriler klasördeki `veri/` dizininde saklanır; klasörü taşıyınca verileriniz de taşınır. Pencereyi kapatınca yerel sunucu da kapanır.
+
+> ⚠️ `veri/` klasörü öğrenci listelerini ve notları şifresiz olarak içerir. Klasörü başkasıyla paylaşırken ya da ZIP'leyip gönderirken `veri/` klasörünü çıkarın; USB bellekte taşıyorsanız belleği kaybetmemeye özen gösterin (mümkünse BitLocker ile şifreleyin).
 
 **2. Uygulama olarak kur (PWA)**
 Yayınlanmış adreste ana sayfanın altındaki **📲 Uygulama olarak kur** bağlantısına (veya tarayıcının "Yükle" simgesine) tıklayın. Telefonda "Ana ekrana ekle" deyin. Bir kez açıldıktan sonra internet olmadan da çalışır.
