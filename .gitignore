@@ -5,3 +5,13 @@ site.zip
 site/
 P1090602.JPG
 veri/
+# Tanıtım filmi çalışma dosyaları (olustur.js ve kayit/kaydet.js yeniden üretir)
+tanitim/video/kayit/node_modules/
+tanitim/video/klipler/
+tanitim/video/ogretmen/
+tanitim/video/mudur/
+tanitim/video/cikti/
+tanitim/video/_*.log
+tanitim/kaynak/
+tanitim/okul-araclari-tanitim-*.mp4
+tanitim/okul-araclari-kullanim-rehberi.mp4

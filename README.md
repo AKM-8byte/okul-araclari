@@ -2,6 +2,13 @@
 
 Müdürler, öğretmenler ve öğrenciler için hazırlanmış, **tarayıcıda çalışan** okul araçları koleksiyonu. Kurulum, hesap ya da sunucu gerekmez; verileriniz yalnızca kendi cihazınızda (tarayıcı `localStorage`) saklanır ve hiçbir yere gönderilmez.
 
+## Tanıtım filmleri
+
+- 🧑‍🏫 [Öğretmenler için (57 sn)](https://akm-8byte.github.io/okul-araclari/tanitim/okul-araclari-ogretmen.mp4): sınıf listesini bir kez girip yoklama, oturma düzeni ve not çizelgesini hazırlamak.
+- 🏫 [Müdürler için (59 sn)](https://akm-8byte.github.io/okul-araclari/tanitim/okul-araclari-mudur.mp4): ders programı, nöbet, ortak sınav planı ve belgeler.
+
+Filmler sessizdir, anlatım alt yazı olarak görünür. Kaynakları ve yeniden üretme adımları: `tanitim/video/SPEC.md`.
+
 ## Özellikler
 
 - 🔒 **Gizlilik:** Öğrenci listeleri ve diğer veriler cihazdan çıkmaz.
