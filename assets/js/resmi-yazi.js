@@ -21,7 +21,9 @@ const COMMON = [['okul', 'Okul adı', 'text', 'ör. Atatürk Ortaokulu'], ['ilce
 const ph = (v, label) => v ? esc(v) : `<span class="ph">${esc(label)}</span>`;
 const d = v => OA.trDate(v);
 const cap = s => s ? s.charAt(0).toLocaleUpperCase('tr') + s.slice(1) : s;
-const dayCount = (a, b) => a && b ? Math.round((new Date(b) - new Date(a)) / 864e5) + 1 : '';
+// Bitiş başlangıçtan önceyse gün sayısı yazılmaz (eksi gün çıkmasın); formda kutu kırmızıyla işaretlenir
+const dayCount = (a, b) => { if (!a || !b) return ''; const n = Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5) + 1; return n > 0 ? n : ''; };
+const badRange = v => v.bas && v.bit && v.bit < v.bas;
 
 const TEMPLATES = {
   izin: {
@@ -37,11 +39,11 @@ const TEMPLATES = {
   veli: {
     ic: '👨‍👩‍👧', name: 'Veli mazeret dilekçesi', desc: 'Devamsızlık mazereti', student: true,
     fields: [['veli', 'Veli adı soyadı', 'text'], ['ogr', 'Öğrenci adı soyadı', 'text'], ['sinif', 'Sınıfı', 'text'], ['no', 'Numarası', 'text'],
-      ['bas', 'Gelmediği ilk gün', 'date'], ['bit', 'Gelmediği son gün', 'date'], ['neden', 'Mazeret', 'text', 'ör. rahatsızlığı'], ['tel', 'Telefon', 'text'], ['ek', 'Ekler', 'text', 'ör. Doktor raporu']],
+      ['bas', 'Gelmediği ilk gün', 'date'], ['bit', 'Gelmediği son gün', 'date'], ['neden', 'Mazeret', 'text', 'ör. rahatsızlığı'], ['adres', 'Adres', 'textarea'], ['tel', 'Telefon', 'text'], ['ek', 'Ekler', 'text', 'ör. Doktor raporu']],
     build: v => ({
       kind: 'dilekce', to: `${v.okul || 'OKUL'} MÜDÜRLÜĞÜNE`,
       body: [`Okulunuzun ${ph(v.sinif, 'sınıf')} sınıfında ${ph(v.no, 'no')} numarayla öğrenim gören ${ph(v.ogr, 'öğrenci adı')} adlı öğrencinin velisiyim. Öğrencim ${ph(v.neden, 'mazeret')} nedeniyle ${ph(d(v.bas), 'başlangıç')}${v.bit && v.bit !== v.bas ? ` – ${d(v.bit)}` : ''} tarih${v.bit && v.bit !== v.bas ? 'leri arasında' : 'inde'} okula gelememiştir.`, 'Devamsızlığının özürlü sayılması hususunda gereğini arz ederim.'],
-      sig: [v.veli, 'Veli Ad Soyad / İmza'], left: [['Telefon', v.tel]], ek: v.ek
+      sig: [v.veli, 'Veli Ad Soyad / İmza'], left: [['Adres', v.adres], ['Telefon', v.tel]], ek: v.ek
     })
   },
   gezi: {
@@ -56,21 +58,23 @@ const TEMPLATES = {
   },
   belge: {
     ic: '🪪', name: 'Öğrenci belgesi talebi', desc: 'Öğrenci belgesi istemi', student: true,
-    fields: [['veli', 'Veli adı soyadı', 'text'], ['ogr', 'Öğrenci adı soyadı', 'text'], ['sinif', 'Sınıfı', 'text'], ['no', 'Numarası', 'text'], ['kurum', 'Verileceği yer', 'text', 'ör. ilgili makama'], ['tel', 'Telefon', 'text']],
+    fields: [['veli', 'Veli adı soyadı', 'text'], ['ogr', 'Öğrenci adı soyadı', 'text'], ['sinif', 'Sınıfı', 'text'], ['no', 'Numarası', 'text'], ['kurum', 'Verileceği yer', 'text', 'ör. ilgili makama'], ['adres', 'Adres', 'textarea'], ['tel', 'Telefon', 'text']],
     build: v => ({
       kind: 'dilekce', to: `${v.okul || 'OKUL'} MÜDÜRLÜĞÜNE`,
       body: [`Okulunuzun ${ph(v.sinif, 'sınıf')} sınıfında ${ph(v.no, 'no')} numarayla öğrenim gören ${ph(v.ogr, 'öğrenci adı')} adlı öğrencinin velisiyim. ${ph(v.kurum, 'verileceği yer')} verilmek üzere öğrenci belgesi düzenlenmesi hususunda gereğini arz ederim.`],
-      sig: [v.veli, 'Veli Ad Soyad / İmza'], left: [['Telefon', v.tel]]
+      sig: [v.veli, 'Veli Ad Soyad / İmza'], left: [['Adres', v.adres], ['Telefon', v.tel]]
     })
   },
   gorev: {
     ic: '📌', name: 'Görevlendirme yazısı', desc: 'Kurum içi resmî yazı',
     fields: [['sayi', 'Sayı', 'text', 'ör. 12345678-100-E.123'], ['konu', 'Konu', 'text', 'ör. Görevlendirme'], ['hitap', 'Kime', 'text', 'ör. Sayın Ayşe YILMAZ (Matematik Öğretmeni)'],
-      ['metin', 'Yazı metni', 'textarea'], ['mudur', 'Okul müdürü', 'text'], ['dagitim', 'Gereği / Bilgi', 'text', 'ör. Gereği: İlgili öğretmen']],
+      ['ilgi', 'İlgi (varsa, her satıra bir tane)', 'textarea'], ['metin', 'Yazı metni', 'textarea'], ['mudur', 'Okul müdürü', 'text'],
+      ['ek', 'Ekler (varsa, her satıra bir tane)', 'textarea'], ['dagitim', 'Gereği / Bilgi', 'text', 'ör. Gereği: İlgili öğretmen']],
     defaults: { konu: 'Görevlendirme', metin: '…/…/20.. tarihinde okulumuzda yapılacak ………… etkinliğinde görevlendirilmiş bulunmaktasınız.\nBilgilerinizi ve gereğini rica ederim.' },
     build: v => ({
       kind: 'resmi', to: v.hitap || '', body: String(v.metin || '').split(/\n+/).map(esc),
-      sig: [v.mudur, 'Okul Müdürü'], meta: { sayi: v.sayi, konu: v.konu }, dagitim: v.dagitim
+      sig: [v.mudur, 'Okul Müdürü'], meta: { sayi: v.sayi, konu: v.konu }, dagitim: v.dagitim,
+      ilgi: String(v.ilgi || '').split(/\n+/).map(x => x.trim()).filter(Boolean), ekler: String(v.ek || '').split(/\n+/).map(x => x.trim()).filter(Boolean)
     })
   },
   genel: {
@@ -87,7 +91,9 @@ const TEMPLATES = {
 let S = { tpl: 'izin', common: { tarih: today() }, v: {}, ...OA.store.get(KEY, {}) };
 OA.freshDate(S.common);
 const save = () => OA.store.set(KEY, S);
-const vals = () => ({ ...TEMPLATES[S.tpl].defaults, ...S.common, ...S.v[S.tpl] });
+// Okul adı "… Müdürlüğü" diye yazılsa da (Tutanak'taki gibi) belgede "Müdürlüğü Müdürlüğü" çıkmasın
+const okulAdi = s => String(s || '').trim().replace(/\s+m[üu]d[üu]rl[üu][ğg][üu](ne)?$/i, '');
+const vals = () => { const v = { ...TEMPLATES[S.tpl].defaults, ...S.common, ...S.v[S.tpl] }; v.okul = okulAdi(v.okul); return v; };
 
 function input([k, label, type, extra]) {
   const v = vals()[k] ?? '';
@@ -120,8 +126,10 @@ function renderDoc() {
         <div class="meta"><span><b>Sayı :</b> ${ph(b.meta.sayi, 'sayı')}</span><span>${ph(d(v.tarih), 'tarih')}</span></div>
         <div class="meta"><span><b>Konu :</b> ${ph(b.meta.konu, 'konu')}</span></div>
         <div class="to" style="margin-top:36px">${ph(b.to, 'Kime')}</div>
+        ${b.ilgi?.length ? `<div class="meta" style="margin-top:14px;display:block"><b>İlgi :</b> ${b.ilgi.length === 1 ? esc(b.ilgi[0]) : b.ilgi.map((x, i) => `<div style="margin-left:18px">${'abcdefgh'[i]}) ${esc(x)}</div>`).join('')}</div>` : ''}
         <div class="body" style="margin-top:20px">${b.body.map(p => `<p>${p}</p>`).join('')}</div>
         <div class="sig"><div class="ln"></div><b>${ph(b.sig[0], 'Ad Soyad')}</b><br>${b.sig[1]}</div>
+        ${b.ekler?.length ? `<div class="left"><b>Ek${b.ekler.length > 1 ? 'ler' : ''}:</b>${b.ekler.map((x, i) => `<div>${b.ekler.length > 1 ? i + 1 + '- ' : ''}${esc(x)}</div>`).join('')}</div>` : ''}
         ${b.dagitim ? `<div class="left"><b>Dağıtım:</b><div>${esc(b.dagitim)}</div></div>` : ''}
       </div>`;
   } else {
@@ -145,6 +153,11 @@ $('#form').addEventListener('input', e => {
   const k = e.target.dataset.k; if (!k) return;
   if (COMMON.some(c => c[0] === k)) { S.common[k] = e.target.value; OA.markDate(S.common, k, e.target.value); }
   else { S.v[S.tpl] = S.v[S.tpl] || {}; S.v[S.tpl][k] = e.target.value; }
+  if (k === 'bas' || k === 'bit') {
+    const bad = badRange(vals());
+    document.querySelectorAll('[data-k="bas"],[data-k="bit"]').forEach(el => el.classList.toggle('bad-in', bad));
+    if (bad) OA.toast('Bitiş tarihi başlangıçtan önce olamaz', { ms: 3000 });
+  }
   save(); renderDoc();
 });
 $('#form').addEventListener('change', e => {

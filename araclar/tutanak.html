@@ -44,7 +44,9 @@
   .doc .g-item b{display:block}
   .doc .g-item p{margin:2px 0 0;text-align:justify;white-space:pre-line}
   .doc .placeholder{color:#999;font-style:italic}
-  .doc .signs{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 18px;margin-top:34px;text-align:center;break-inside:avoid}
+  .doc .signs{display:grid;grid-template-columns:repeat(3,1fr);gap:26px 18px;margin-top:34px;text-align:center}
+  /* Kalabalık kurulda imza ızgarası sayfaya bölünebilir, ama tek bir imza kutusu ikiye bölünmez */
+  .doc .sign{break-inside:avoid}
   .doc .sign{display:flex;flex-direction:column;align-items:center;font-size:14px}
   .doc .sign .line{width:80%;border-bottom:1px dotted #444;height:42px;margin-bottom:4px}
   .doc .sign b{font-weight:700}
@@ -92,7 +94,7 @@
       </div>
 
       <div class="panel">
-        <h3 class="sec-title"><span><span class="h-ic">👥</span> Katılımcılar</span><button class="btn sm" data-add="kisi">+ Kişi</button></h3>
+        <h3 class="sec-title"><span><span class="h-ic">👥</span> Katılımcılar</span><span class="row" style="gap:6px"><button class="btn sm" id="btnKisiPaste" title="Listeyi yapıştırın ya da Ders Programı / Nöbet'teki öğretmenleri alın">📋 Toplu ekle</button><button class="btn sm" data-add="kisi">+ Kişi</button></span></h3>
         <div id="kisiler"></div>
       </div>
 

@@ -28,6 +28,7 @@
   .salon .seg button{padding:5px 8px;font-size:12.5px}
   .sal-head{display:grid;grid-template-columns:1fr 54px 54px auto 26px;gap:5px;font-size:11.5px;font-weight:800;color:var(--muted);margin-bottom:4px}
   .cap{margin-top:10px;font-weight:800;font-size:13.5px}
+  .cap .stale{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--warn-soft);color:var(--warn);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 
   .tabs{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
   .mix{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:12px}
@@ -87,6 +88,8 @@
         <div class="sal-head"><span>Salon adı</span><span>Sıra</span><span>Sütun</span><span>Sırada</span><span></span></div>
         <div id="salons"></div>
         <div class="cap" id="cap"></div>
+        <label class="field" style="margin-top:10px">Ön sıraya oturacaklar <small class="muted">(kaynaştırma, görme / işitme güçlüğü; adları virgülle)</small>
+          <textarea class="input" id="front" rows="2" placeholder="ör. Ahmet Yılmaz, Ayşe Kaya"></textarea></label>
         <p class="small" style="margin:6px 0 0">Sıra: önden arkaya kaç sıra · Sütun: yan yana kaç sıra · Sırada: bir sırada kaç öğrenci.</p>
       </div>
       <div class="panel">

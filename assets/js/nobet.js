@@ -28,19 +28,25 @@ const save = () => OA.store.set(KEY, S);
 const tById = id => S.teachers.find(t => t.id === id);
 const slotKey = (d, p, i) => `${d}|${p}|${i}`;
 
+// Yalnızca çizelgede görünen kutular sayılır (silinmiş yer ya da azaltılmış kişi sayısındaki eski kayıtlar sayılmaz)
+const liveSlot = k => { const [d, pid, i] = k.split('|'); const p = S.places.find(x => x.id === pid); return +d < S.days && p && +i < p.n; };
 function counts() {
   const c = {};
-  for (const [k, id] of Object.entries(S.plan)) { const [d] = k.split('|'); if (+d < S.days && id) c[id] = (c[id] || 0) + 1; }
+  for (const [k, id] of Object.entries(S.plan)) if (id && liveSlot(k)) c[id] = (c[id] || 0) + 1;
   return c;
 }
+// Önceki haftalarda tutulan nöbetler ("Haftayı kaydet" ile eklenir); dağıtımda az nöbet tutan öne alınır
+S.gecmis = S.gecmis || {}; S.hafta = S.hafta || 0;
+const pastOf = id => S.gecmis[id] || 0;
 
 function renderSide() {
   const c = counts();
   $('#tlist').innerHTML = S.teachers.map(t => `
     <div class="tch" data-id="${t.id}">
       <div><input value="${esc(t.name)}" data-f="name" placeholder="Ad Soyad"><input class="b" value="${esc(t.brans || '')}" data-f="brans" placeholder="Branş"></div>
-      <div><div class="cnt">${c[t.id] || 0} nöbet</div><button class="x" data-del title="Sil">✕</button></div>
-      <div class="offs"><span>Müsait değil:</span>${SHORT.slice(0, S.days).map((d, i) => `<button class="${t.off?.includes(i) ? 'off' : ''}" data-off="${i}">${d}</button>`).join('')}</div>
+      <div><div class="cnt" title="${S.hafta ? `Önceki ${S.hafta} haftada ${pastOf(t.id)} nöbet` : ''}">${c[t.id] || 0} nöbet${S.hafta ? ` <small>(önceki: ${pastOf(t.id)})</small>` : ''}</div><button class="x" data-del title="Sil">✕</button></div>
+      <div class="offs"><span>Müsait değil:</span>${SHORT.slice(0, S.days).map((d, i) => `<button class="${t.off?.includes(i) ? 'off' : ''}" data-off="${i}" aria-pressed="${!!t.off?.includes(i)}">${d}</button>`).join('')}
+        <label class="maxw" title="Yarı zamanlı ya da az nöbet tutması gereken öğretmen için haftalık üst sınır (boş: sınırsız)">en çok <input type="number" min="0" max="6" value="${t.max ?? ''}" data-f="max" aria-label="Haftada en çok nöbet"></label></div>
     </div>`).join('') || '<div class="small">Henüz öğretmen eklenmedi.</div>';
   $('#places').innerHTML = S.places.map(p => `
     <div class="row" data-pid="${p.id}"><input class="input" value="${esc(p.name)}" data-pf="name"><input class="input num" type="number" min="1" max="4" value="${p.n}" data-pf="n" title="Bu yerde kaç öğretmen"><button class="x" data-pdel title="Sil">✕</button></div>`).join('');
@@ -81,9 +87,10 @@ function distribute() {
   let empty = 0;
   for (const [d, pid, i] of slots) {
     const usedToday = new Set(Object.entries(plan).filter(([k]) => +k.split('|')[0] === d).map(([, v]) => v));
-    // Önce karıştırılır, sonra kararlı sıralama: eşitlikte sıra rastgele kalır (karşılaştırmada Math.random tutarsız sonuç verir)
-    const cand = OA.shuffle(active.filter(t => !t.off?.includes(d) && !usedToday.has(t.id)))
-      .sort((a, b) => (c[a.id] || 0) - (c[b.id] || 0) || (placeCount[a.id + pid] || 0) - (placeCount[b.id + pid] || 0));
+    // Önce karıştırılır, sonra kararlı sıralama: eşitlikte sıra rastgele kalır (karşılaştırmada Math.random tutarsız sonuç verir).
+    // Sıra: bu hafta az nöbeti olan → önceki haftalarda az nöbet tutan → bu yerde az bulunan. Haftalık üst sınır aşılmaz.
+    const cand = OA.shuffle(active.filter(t => !t.off?.includes(d) && !usedToday.has(t.id) && (t.max == null || t.max === '' || (c[t.id] || 0) < +t.max)))
+      .sort((a, b) => (c[a.id] || 0) - (c[b.id] || 0) || pastOf(a.id) - pastOf(b.id) || (placeCount[a.id + pid] || 0) - (placeCount[b.id + pid] || 0));
     const t = cand[0];
     if (!t) { empty++; continue; }
     plan[slotKey(d, pid, i)] = t.id;
@@ -96,7 +103,9 @@ function distribute() {
 // ---------- Etkileşim ----------
 $('#tlist').addEventListener('input', e => {
   const t = tById(e.target.closest('.tch').dataset.id);
-  t[e.target.dataset.f] = e.target.value; save(); renderPlan();
+  if (e.target.dataset.f === 'max') t.max = e.target.value === '' ? null : Math.max(0, +e.target.value);
+  else t[e.target.dataset.f] = e.target.value;
+  save(); renderPlan();
 });
 $('#tlist').addEventListener('click', e => {
   const row = e.target.closest('.tch'); if (!row) return;
@@ -137,7 +146,9 @@ $('#btnPaste').onclick = () => {
 $('#places').addEventListener('input', e => {
   const p = S.places.find(x => x.id === e.target.closest('[data-pid]').dataset.pid);
   p[e.target.dataset.pf] = e.target.dataset.pf === 'n' ? Math.max(1, Math.min(4, +e.target.value || 1)) : e.target.value;
-  save(); renderPlan();
+  // Kişi sayısı azalınca artık görünmeyen kutulardaki atamalar silinir (sayaçlarda hayalet nöbet kalmasın)
+  if (e.target.dataset.pf === 'n') for (const k in S.plan) { const [, pid, i] = k.split('|'); if (pid === p.id && +i >= p.n) delete S.plan[k]; }
+  save(); renderAll();
 });
 $('#places').addEventListener('click', e => {
   if (e.target.dataset.pdel == null) return;
@@ -156,6 +167,29 @@ $('#plan').addEventListener('change', e => {
 $('#plan').addEventListener('input', e => { if (e.target.dataset.yrd != null) { S.yrdNames[e.target.dataset.yrd] = e.target.value; save(); } });
 $('#btnDist').onclick = distribute;
 $('#btnClear').onclick = () => { if (confirm('Çizelgedeki tüm atamalar silinsin mi?')) { S.plan = {}; save(); renderAll(); } };
+// Haftalar arası adalet: bu haftanın nöbetleri geçmişe eklenir; sonraki dağıtımda az nöbet tutanlar öne alınır
+$('#btnWeek').onclick = () => {
+  const c = counts(), n = Object.values(c).reduce((a, b) => a + b, 0);
+  if (!n) return OA.toast('Kaydedilecek nöbet yok; önce çizelgeyi doldurun');
+  if (!confirm(`Bu haftanın ${n} nöbeti geçmişe eklensin mi? Sonraki "Otomatik Dağıt"ta bu hafta az nöbet tutan ya da hiç tutmayan öğretmenler öne alınır.`)) return;
+  for (const [id, k] of Object.entries(c)) S.gecmis[id] = (S.gecmis[id] || 0) + k;
+  S.hafta++; save(); renderAll();
+  OA.toast(`${S.hafta}. hafta kaydedildi ✔ Yeni hafta için "Otomatik Dağıt"a basabilirsiniz.`, { ms: 5000 });
+};
+$('#btnHistReset').onclick = () => {
+  if (!S.hafta) return OA.toast('Geçmiş zaten boş');
+  if (!confirm(`${S.hafta} haftalık nöbet geçmişi silinsin mi? (Ör. yeni dönem başında)`)) return;
+  S.gecmis = {}; S.hafta = 0; save(); renderAll();
+};
+// Ders Programı'ndaki öğretmenler tek tıkla nöbet listesine alınır
+$('#btnFromDP').onclick = () => {
+  const dp = OA.store.get('oa.dersDagitim', null)?.teachers || [];
+  if (!dp.length) return OA.toast("Ders Programı'nda kayıtlı öğretmen yok");
+  const have = new Set(S.teachers.map(t => OA.up(t.name)));
+  let n = 0;
+  for (const t of dp) { if (!t.name || have.has(OA.up(t.name))) continue; have.add(OA.up(t.name)); S.teachers.push({ id: OA.uid(), name: t.name, brans: t.branch || '', off: [] }); n++; }
+  save(); renderAll(); OA.toast(`${n} öğretmen eklendi (Ders Programı'ndan)`);
+};
 
 $('#btnPrint').onclick = () => {
   let rows = '';

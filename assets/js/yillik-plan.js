@@ -29,7 +29,7 @@ const defaultBreaks = Y => [
   { name: 'Yarıyıl Tatili', start: iso(nthMon(Y + 1, 1, 3)), end: iso(add(nthMon(Y + 1, 1, 3), 11)) },
   { name: '2. Dönem Ara Tatili', start: iso(nthMon(Y + 1, 3, 3)), end: iso(add(nthMon(Y + 1, 3, 3), 4)) }
 ];
-const calDefaults = Y => ({ start: G.schoolStart(Y), end: G.schoolEnd(Y), breaks: defaultBreaks(Y) });
+const calDefaults = Y => ({ start: G.schoolStart(Y), end: G.schoolEnd(Y), breaks: G.KNOWN[Y]?.breaks.map(b => ({ ...b })) || defaultBreaks(Y) });
 
 let S = {
   okul: '', ders: '', sinif: '', hours: 4, ogretmen: '', mudur: '', year: eduY,
@@ -39,14 +39,21 @@ let S = {
 const save = () => OA.store.set(KEY, S);
 
 // ---------- Haftalar ----------
+// Bir hafta ancak beş iş gününün tamamı tatilse "tatil haftası" olur. Kısmen tatil olan haftalar (ör. 29 Ekim,
+// bayram ya da haftanın ortasında biten ara tatil) ders haftası olarak kalır, ders saati tatil gün sayısı kadar azalır.
 function weeks() {
-  const out = [];
+  const out = [], hol = G.holidays(+S.year);
   let mon = G.monday(new Date(S.start + 'T00:00'));
   const end = new Date(S.end + 'T00:00');
   for (let i = 0; mon <= end && i < 60; i++, mon = add(mon, 7)) {
-    const fri = add(mon, 4), a = iso(mon), b = iso(fri);
-    const brk = S.breaks.find(x => x.start && x.end && x.start <= b && x.end >= a);
-    out.push({ mon: a, fri: b, month: mon.getMonth(), brk });
+    const days = [0, 1, 2, 3, 4].map(k => iso(add(mon, k))), a = days[0], b = days[4];
+    const offBy = d => S.breaks.find(x => x.start && x.end && x.start <= d && x.end >= d) || hol.find(h => h.date === d);
+    const offs = days.map(offBy);
+    const full = offs.every(Boolean);
+    const brk = full ? (offs.find(o => o.start) || { name: offs[0].ad, start: a, end: b }) : null;
+    const offN = offs.filter(Boolean).length;
+    const notes = [...new Set(offs.filter(Boolean).map(o => o.name || o.ad))];
+    out.push({ mon: a, fri: b, sun: iso(add(mon, 6)), month: mon.getMonth(), brk, offN, hrs: Math.round(S.hours * (5 - offN) / 5), off: offN ? notes : [] });
   }
   return out;
 }
@@ -59,7 +66,8 @@ function plan() {
   const bgS = OA.store.get('oa.belirliGunler', null) || {}, sameYear = +bgS.year === +S.year;
   const special = G.compute(S.year, { start: S.start, custom: sameYear ? bgS.custom || [] : [], edits: sameYear ? bgS.edits || {} : {} });
   let wi = 0;
-  const rows = W.map(w => ({ ...w, bg: special.filter(it => it.start <= w.fri && it.end >= w.mon).map(it => it.ad) }));
+  // Hafta sonuna denk gelen belirli günler de o haftanın satırına yazılır (Pazartesi–Pazar)
+  const rows = W.map(w => ({ ...w, bg: special.filter(it => it.start <= w.sun && it.end >= w.mon).map(it => it.ad) }));
   const teachRows = rows.filter(r => !r.brk);
   S.units.forEach((u, ui) => {
     const n = Math.max(0, +u.weeks || 0), K = u.kaz.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
@@ -102,7 +110,7 @@ function renderForm() {
 function renderSum() {
   const p = plan();
   const diff = p.teachCount - p.need;
-  $('#sum').innerHTML = `<div class="sum"><span class="chip info">${p.teachCount} ders haftası</span><span class="chip">${p.teachCount * S.hours} ders saati</span><span class="chip ${diff < 0 ? 'bad' : diff ? 'warn' : 'ok'}">Ünitelere ayrılan: ${p.need} hafta</span></div>
+  $('#sum').innerHTML = `<div class="sum"><span class="chip info">${p.teachCount} ders haftası</span><span class="chip">${p.rows.filter(r => !r.brk).reduce((n, r) => n + r.hrs, 0)} ders saati</span><span class="chip ${diff < 0 ? 'bad' : diff ? 'warn' : 'ok'}">Ünitelere ayrılan: ${p.need} hafta</span></div>
     ${diff < 0 ? `<div class="warnline bad">⚠️ Ünitelere ayrılan süre ${-diff} hafta fazla; son haftalar plana sığmıyor.</div>` : diff > 0 && S.units.length ? `<div class="warnline ok">ℹ️ ${diff} hafta boş kalıyor (yıl sonu tekrarı için kullanılabilir) ya da "Haftaları dağıt"a basın.</div>` : ''}`;
 }
 
@@ -126,7 +134,7 @@ function paperHTML() {
     const ov = S.ov[r.mon] || {};
     let tr = '<tr>';
     if (skipM-- <= 0) { const n = monthSpan(i); skipM = n - 1; tr += `<td class="v" rowspan="${n}">${G.MONTHS[r.month].toLocaleUpperCase('tr')}</td>`; }
-    tr += `<td class="c"><b>${r.no}.</b><br>${fmtD(r.mon)}–${fmtD(r.fri)}</td><td class="c">${S.hours}</td>`;
+    tr += `<td class="c"><b>${r.no}.</b><br>${fmtD(r.mon)}–${fmtD(r.fri)}</td><td class="c" ${r.offN ? `title="${r.offN} gün tatil"` : ''}>${r.hrs}</td>`;
     if (skipU-- <= 0) {
       const n = unitSpan(i); skipU = n - 1;
       const u = S.units[r.unit];
@@ -137,7 +145,7 @@ function paperHTML() {
     const u = S.units[r.unit] || {};
     for (const k of extraCols) {
       if (k === 'bg') tr += `<td class="bg">${esc(r.bg.join(', '))}</td>`;
-      else if (k === 'aciklama') tr += `<td class="k ${ov.not != null ? 'ov' : ''}" data-w="${r.mon}" data-f="not">${esc(ov.not || '')}</td>`;
+      else if (k === 'aciklama') tr += `<td class="k ${ov.not != null ? 'ov' : ''}" data-w="${r.mon}" data-f="not">${esc(ov.not != null ? ov.not : r.off.length ? r.off.join(', ') + ` (${r.offN} gün tatil)` : '')}</td>`;
       else tr += `<td>${esc(u[k] || '')}</td>`;
     }
     body += tr + '</tr>';
@@ -158,7 +166,13 @@ function renderAll() { renderForm(); renderPaper(); }
 const form = $('#form');
 form.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.k) { S[t.dataset.k] = t.type === 'number' ? Math.max(1, +t.value || 1) : t.value; if (t.dataset.k === 'year') { S.year = +t.value; Object.assign(S, calDefaults(S.year)); save(); renderAll(); return; } }
+  if (t.dataset.k) { S[t.dataset.k] = t.type === 'number' ? Math.max(1, +t.value || 1) : t.value; if (t.dataset.k === 'year') {
+    // Yıl değişince takvim o yılın varsayılanına döner; elle girilmiş tatiller varsa önce sorulur
+    const ny = +t.value, def = calDefaults(S.year);
+    const edited = JSON.stringify({ s: S.start, e: S.end, b: S.breaks }) !== JSON.stringify({ s: def.start, e: def.end, b: def.breaks });
+    if (edited && !confirm('Yıl değişince açılış, kapanış ve tatil tarihleri o yılın varsayılanına döner; elle yaptığınız takvim değişiklikleri silinir. Devam edilsin mi?')) { t.value = S.year; return; }
+    S.year = ny; Object.assign(S, calDefaults(S.year)); save(); renderAll(); return;
+  } }
   else if (t.dataset.b != null) S.breaks[+t.dataset.b][t.dataset.f] = t.value;
   else if (t.dataset.col) { S.cols[t.dataset.col] = t.checked; save(); renderAll(); return; }
   else if (t.closest('[data-u]') && t.dataset.f) { const u = S.units[+t.closest('[data-u]').dataset.u]; u[t.dataset.f] = t.dataset.f === 'weeks' ? Math.max(0, +t.value || 0) : t.value; }

@@ -25,6 +25,9 @@
   .offs{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
   .offs span{font-size:11.5px;font-weight:800;color:var(--muted);margin-right:2px}
   .offs button{font:inherit;font-size:11.5px;font-weight:800;border:1.5px solid var(--line);background:var(--surface);color:var(--text);border-radius:8px;padding:1px 7px;cursor:pointer}
+  .offs .maxw{margin-left:auto;font-size:11.5px;font-weight:800;color:var(--muted);display:flex;align-items:center;gap:4px}
+  .offs .maxw input{width:44px;font:inherit;font-size:12px;border:1.5px solid var(--line);border-radius:8px;padding:1px 4px;background:var(--surface);color:var(--text)}
+  .tch .cnt small{color:var(--muted);font-weight:800}
   .offs button.off{background:var(--bad-soft);border-color:var(--bad);color:var(--bad);text-decoration:line-through}
   .places{display:flex;flex-direction:column;gap:6px}
   .places .row{flex-wrap:nowrap}
@@ -60,7 +63,7 @@
   <div class="layout">
     <aside class="side">
       <div class="panel">
-        <h2><span><span class="h-ic">🧑‍🏫</span> Öğretmenler</span><span class="row"><button class="btn sm" id="btnPaste">📋 Yapıştır</button><button class="btn sm" id="btnAddT">+ Ekle</button></span></h2>
+        <h2><span><span class="h-ic">🧑‍🏫</span> Öğretmenler</span><span class="row"><button class="btn sm" id="btnFromDP" title="Ders Programı aracındaki öğretmenleri ekle">🗓️ Ders Programı'ndan</button><button class="btn sm" id="btnPaste">📋 Yapıştır</button><button class="btn sm" id="btnAddT">+ Ekle</button></span></h2>
         <p class="small" style="margin:0 0 8px">Öğretmenin nöbet tutamayacağı günlere tıklayın (kırmızı = müsait değil).</p>
         <div class="tlist" id="tlist"></div>
       </div>
@@ -87,6 +90,7 @@
     <main class="panel">
       <h2><span><span class="h-ic">🗓️</span> Haftalık nöbet çizelgesi</span>
         <span class="row"><button class="btn primary" id="btnDist">🔀 Otomatik Dağıt</button><button class="btn" id="btnPrint">🖨️ Yazdır / PDF</button><button class="btn sm danger" id="btnClear">Temizle</button></span></h2>
+      <div class="row" style="gap:8px;margin:0 0 10px;flex-wrap:wrap"><button class="btn sm" id="btnWeek" title="Bu haftanın nöbetlerini geçmişe ekler; sonraki dağıtım bunu dikkate alır">✅ Haftayı kaydet (sonraki haftaya geç)</button><button class="btn sm ghost" id="btnHistReset">Geçmişi sıfırla</button></div>
       <p class="small" style="margin:0 0 10px">Otomatik dağıtım nöbetleri eşit paylaştırır, müsait olmayan günleri ve aynı gün iki yerde olmayı engeller. Kutulardan elle de değiştirebilirsiniz.</p>
       <div class="plan-wrap"><table class="plan" id="plan"></table></div>
     </main>

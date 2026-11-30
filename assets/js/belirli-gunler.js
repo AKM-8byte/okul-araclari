@@ -43,7 +43,9 @@ function render() {
     return `<div class="up" style="--cc:${G.CATS[it.cat][2]}"><span class="e">${it.ic}</span><div><b>${esc(it.ad)}</b><small>${G.dateText(it.start, it.end)}</small></div>
       <div class="left">${n < 0 ? '<span>📣</span>sürüyor' : n === 0 ? '<span>🎉</span>bugün' : `<span>${n}</span>gün kaldı`}</div></div>`;
   }).join('');
-  const months = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5].map(m => ({ m, y: m >= 8 ? S.year : S.year + 1 }));
+  // Eylül–Haziran her zaman; Temmuz / Ağustos yalnızca o aylara düşen bir etkinlik varsa (yoksa yazdırmada var, ekranda yok olurdu)
+  const hasIn = (m, y) => list.some(it => { const d = new Date(it.start + 'T00:00'); return d.getMonth() === m && d.getFullYear() === y; });
+  const months = [8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6, 7].map(m => ({ m, y: m >= 8 ? S.year : S.year + 1 })).filter(({ m, y }) => m < 6 || m > 7 || hasIn(m, y));
   const names = teacherNames();
   $('#months').innerHTML = `<datalist id="tlist">${names.map(n => `<option value="${esc(n)}">`).join('')}</datalist>` + months.map(({ m, y }) => {
     const inMonth = list.filter(it => { const d = new Date(it.start + 'T00:00'); return d.getMonth() === m && d.getFullYear() === y; });

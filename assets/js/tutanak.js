@@ -71,7 +71,8 @@ function renderDoc() {
   const kararlar = S.kararlar.filter(k => k.trim());
   const kisiler = S.kisiler.filter(k => k.ad || k.gorev);
   const baskan = kisiler.find(k => k.rol === 'Başkan');
-  const ordered = [...kisiler.filter(k => k.rol !== 'Başkan'), ...(baskan ? [baskan] : [])];
+  // Başkan imza tablosunda en sona gelir; kimse imza listesinden düşmez
+  const ordered = [...kisiler.filter(k => k.rol !== 'Başkan'), ...kisiler.filter(k => k.rol === 'Başkan')];
   $('#doc').innerHTML = `
     <div class="d-head">
       T.C.<br>${S.okul ? esc(S.okul).toLocaleUpperCase('tr') : ph('OKUL ADI')}<br>
@@ -107,6 +108,12 @@ form.addEventListener('input', e => {
   else if (t.dataset.l) {
     const list = S[t.dataset.l], i = +t.dataset.i;
     if (t.dataset.p) list[i][t.dataset.p] = t.value; else list[i] = t.value;
+    // Toplantının tek başkanı olur: yeni başkan seçilince önceki başkan üye olur
+    if (t.dataset.p === 'rol' && t.value === 'Başkan') {
+      const prev = S.kisiler.filter((k, j) => j !== i && k.rol === 'Başkan');
+      prev.forEach(k => { k.rol = 'Üye'; });
+      if (prev.length) { renderForm(); OA.toast(`${prev.map(k => k.ad || 'Önceki başkan').join(', ')} üye yapıldı (tek başkan olur)`); }
+    }
   } else return;
   save(); renderDoc();
 });
@@ -123,6 +130,48 @@ form.addEventListener('click', e => {
   } else return;
   save(); renderForm(); renderDoc();
 });
+// Katılımcıları toplu ekleme: yapıştırma ("Ad Soyad<TAB>Görev" ya da "Ad Soyad - Görev") veya diğer araçlardaki öğretmenler
+function otherTeachers() {
+  const dp = OA.store.get('oa.dersDagitim', null)?.teachers || [], nb = OA.store.get('oa.nobet', null)?.teachers || [];
+  const seen = new Set(), out = [];
+  for (const t of [...dp.map(t => ({ ad: t.name, gorev: t.branch ? `${t.branch} Öğretmeni` : 'Öğretmen' })), ...nb.map(t => ({ ad: t.name, gorev: t.brans ? `${t.brans} Öğretmeni` : 'Öğretmen' }))]) {
+    const k = OA.up(t.ad); if (!k || seen.has(k)) continue; seen.add(k); out.push(t);
+  }
+  return out;
+}
+function addPeople(list) {
+  const have = new Set(S.kisiler.map(k => OA.up(k.ad)));
+  S.kisiler = S.kisiler.filter(k => k.ad || k.rol === 'Başkan' || k.gorev !== 'Öğretmen'); // boş satırları at
+  let n = 0;
+  for (const p of list) { if (!p.ad || have.has(OA.up(p.ad))) continue; have.add(OA.up(p.ad)); S.kisiler.push({ ad: p.ad, gorev: p.gorev || 'Öğretmen', rol: 'Üye' }); n++; }
+  save(); renderForm(); renderDoc();
+  OA.toast(`${n} katılımcı eklendi`);
+}
+$('#btnKisiPaste').onclick = () => {
+  const others = otherTeachers();
+  const wrap = document.createElement('div');
+  wrap.className = 'modal-back no-print';
+  wrap.innerHTML = `
+    <div class="modal">
+      <div class="modal-hero"><div class="modal-emoji">👥</div><div><div class="eyebrow">Katılımcılar</div><h2>Toplu ekle</h2></div></div>
+      <p class="modal-intro">Her satıra bir kişi yazın. Görevi aynı satıra sekme ya da " - " ile ekleyebilirsiniz (ör. "Ayşe Yılmaz - Matematik Öğretmeni").</p>
+      <textarea class="input" rows="9" placeholder="Ayşe Yılmaz - Matematik Öğretmeni&#10;Mehmet Kaya - Türkçe Öğretmeni"></textarea>
+      <div class="modal-foot" style="margin-top:14px">
+        ${others.length ? `<button class="btn" data-others>🧑‍🏫 Ders Programı / Nöbet'teki ${others.length} öğretmeni ekle</button>` : '<span></span>'}
+        <span class="row"><button class="btn" data-no>Vazgeç</button><button class="btn primary" data-ok>Ekle</button></span>
+      </div>
+    </div>`;
+  document.body.appendChild(wrap);
+  const ta = wrap.querySelector('textarea'); ta.focus();
+  const offEsc = OA.onEscape(() => close()), close = () => { offEsc(); wrap.remove(); };
+  wrap.querySelector('[data-no]').onclick = close;
+  wrap.querySelector('[data-others]')?.addEventListener('click', () => { close(); addPeople(others); });
+  wrap.querySelector('[data-ok]').onclick = () => {
+    const rows = ta.value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const [ad, gorev = ''] = l.split(/\t| - /).map(x => x.trim()); return { ad, gorev }; });
+    close(); addPeople(rows);
+  };
+};
+
 $('#btnPrint').onclick = () => window.print();
 $('#btnNew').onclick = () => {
   if (!confirm('Mevcut tutanak silinip yeni, boş bir tutanak açılsın mı?')) return;

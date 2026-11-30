@@ -78,30 +78,56 @@ function distribute() {
   }
 
   const map = byKey();
+  // Ön sıraya oturması gerekenler (kaynaştırma, görme / işitme güçlüğü vb.): adla eşleşenler 1. sıraya sabitlenir
+  const frontNames = String(S.front || '').split(/[,;\n]+/).map(OA.up).filter(Boolean);
+  const isFront = k => frontNames.some(f => map[k]?.name === f || map[k]?.name.startsWith(f + ' '));
   S.plan = {};
   S.salons.forEach((s, idx) => {
-    const n = cap(s), seats = new Array(n).fill(null);
-    // Boş koltuk kalacaksa önce her sıranın ilk koltuğu dolsun
-    const order = [...Array(n).keys()].sort((a, b) => seatPos(s, a).k - seatPos(s, b).k || a - b);
-    bins[idx].forEach((k, i) => seats[order[i]] = k);
+    const n = cap(s);
     const nb = neighbors(s), adj = Array.from({ length: n }, () => []);
     for (const [i, j, w] of nb) { adj[i].push([j, w]); adj[j].push([i, w]); }
-    const cid = i => seats[i] && map[seats[i]].cid;
-    const local = i => { const c = cid(i); if (!c) return 0; let t = 0; for (const [j, w] of adj[i]) if (cid(j) === c) t += w; return t; };
-    for (let it = 0, N = 30000; it < N; it++) {
-      const T = 6 * Math.pow(.003, it / N);
-      const a = Math.random() * n | 0, b = Math.random() * n | 0;
-      if (a === b || (!seats[a] && !seats[b])) continue;
-      const before = local(a) + local(b);
-      [seats[a], seats[b]] = [seats[b], seats[a]];
-      const d = local(a) + local(b) - before;
-      if (d > 0 && Math.random() >= Math.exp(-d / T)) [seats[a], seats[b]] = [seats[b], seats[a]];
+    // Boş koltuk kalacaksa önce her sıranın ilk koltuğu dolsun
+    const order = [...Array(n).keys()].sort((a, b) => seatPos(s, a).k - seatPos(s, b).k || a - b);
+    const fronts = bins[idx].filter(isFront), others = bins[idx].filter(k => !isFront(k));
+    const row0 = order.filter(i => seatPos(s, i).r === 0);
+    let best = null, bestScore = Infinity;
+    // Tavlama birkaç kez baştan denenir; en az çakışmalı yerleşim seçilir (tek denemede yerel çözüme takılabiliyordu)
+    for (let run = 0; run < 6 && bestScore > 0; run++) {
+      const seats = new Array(n).fill(null), fixed = new Set();
+      fronts.forEach((k, i) => { const at = row0[i] ?? order[i]; seats[at] = k; fixed.add(at); });
+      const free = order.filter(i => !fixed.has(i));
+      OA.shuffle(others).forEach((k, i) => seats[free[i]] = k);
+      const cid = i => seats[i] && map[seats[i]].cid;
+      const local = i => { const c = cid(i); if (!c) return 0; let t = 0; for (const [j, w] of adj[i]) if (cid(j) === c) t += w; return t; };
+      for (let it = 0, N = 30000; it < N; it++) {
+        const T = 6 * Math.pow(.003, it / N);
+        const a = Math.random() * n | 0, b = Math.random() * n | 0;
+        if (a === b || fixed.has(a) || fixed.has(b) || (!seats[a] && !seats[b])) continue;
+        const before = local(a) + local(b);
+        [seats[a], seats[b]] = [seats[b], seats[a]];
+        const d = local(a) + local(b) - before;
+        if (d > 0 && Math.random() >= Math.exp(-d / T)) [seats[a], seats[b]] = [seats[b], seats[a]];
+      }
+      const score = nb.reduce((t, [i, j, w]) => t + (w >= 3 && cid(i) && cid(i) === cid(j) ? w : 0), 0);
+      if (score < bestScore) { bestScore = score; best = seats; }
     }
-    S.plan[s.id] = seats;
+    S.plan[s.id] = best;
   });
+  S.planSig = planSig();
   selSeat = null; save(); render();
   const c = conflicts();
   OA.toast(c ? `Dağıtıldı — ${c} yakın oturma kaçınılmaz kaldı` : 'Dağıtıldı — aynı sınıftan yan yana oturan yok ✔');
+}
+
+// Planın hangi öğrenci ve salon düzeniyle yapıldığı; sonradan değişirse plan "güncel değil" uyarısı verir
+const planSig = () => JSON.stringify([pool().map(p => p.key).sort(), S.salons.map(s => [s.id, s.rows, s.cols, s.per])]);
+function staleInfo() {
+  if (!Object.keys(S.plan).length) return null;
+  const placed = new Set(S.salons.flatMap(s => (S.plan[s.id] || []).filter(Boolean)));
+  const keys = new Set(pool().map(p => p.key));
+  const missing = [...keys].filter(k => !placed.has(k)).length, gone = [...placed].filter(k => !keys.has(k)).length;
+  const salonGone = S.salons.filter(s => !S.plan[s.id] || S.plan[s.id].length !== cap(s)).length;
+  return missing || gone || salonGone ? { missing, gone, salonGone } : null;
 }
 
 // Aynı sınıftan yan yana / önlü arkalı oturanlar (ağırlık ≥ 3)
@@ -126,7 +152,11 @@ function renderSide() {
       <button class="x" data-del title="Salonu sil">✕</button>
     </div>`).join('');
   const total = S.salons.reduce((n, s) => n + cap(s), 0), n = pool().length;
-  $('#cap').innerHTML = `Kapasite: <b>${total}</b> koltuk · Öğrenci: <b>${n}</b> ${n > total ? '<span class="chip bad">Yetmiyor!</span>' : n ? '<span class="chip ok">Yeterli</span>' : ''}`;
+  const st = staleInfo();
+  $('#cap').innerHTML = `Kapasite: <b>${total}</b> koltuk · Öğrenci: <b>${n}</b> ${n > total ? '<span class="chip bad">Yetmiyor!</span>' : n ? '<span class="chip ok">Yeterli</span>' : ''}` +
+    (st ? `<div class="stale">⚠️ Plan güncel değil: ${[st.missing && `${st.missing} öğrenci yerleşmemiş`, st.gone && `${st.gone} öğrenci artık listede yok`, st.salonGone && `${st.salonGone} salon değişti`].filter(Boolean).join(', ')}. <button class="btn sm primary" id="btnRedist">🔀 Yeniden dağıt</button></div>` : '');
+  $('#btnRedist')?.addEventListener('click', distribute);
+  if ($('#front') && document.activeElement !== $('#front')) $('#front').value = S.front || '';
   document.querySelectorAll('[data-k]').forEach(el => { if (document.activeElement !== el) el.value = S[el.dataset.k] || ''; });
 }
 
@@ -209,6 +239,7 @@ $('#view').addEventListener('click', e => {
   selSeat = null; save(); renderView();
 });
 $('#btnDist').onclick = distribute;
+$('#front')?.addEventListener('input', e => { S.front = e.target.value; save(); });
 
 // ---------- Yazdırma ----------
 $('#btnPrint').onclick = () => {

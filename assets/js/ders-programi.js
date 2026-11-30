@@ -89,14 +89,36 @@ function teacherAt(tid, d, p) {
   for (const cid of S.classIds) { const l = ld(S.sched[cid]?.[key(d, p)]); if (l && teacherOf(l) === tid) return { cid, l }; }
   return null;
 }
-const placedCount = l => Object.values(S.sched[l.classId] || {}).filter(x => x === l.id).length;
+// Yalnızca görünen gün / saatlerdeki yerleşimler sayılır (6 günden 5 güne inince Cumartesi "yerleşti" sayılmaz)
+const inGrid = k => { const [d, p] = k.split('-').map(Number); return d < S.days && p < S.periods; };
+const placedCount = l => Object.entries(S.sched[l.classId] || {}).filter(([k, x]) => x === l.id && inGrid(k)).length;
+// Aynı öğretmenin aynı saatte iki sınıfta görünmesi (elle yerleştirme ya da veri değişikliği sonrası)
+function conflicts() {
+  const seen = {}, out = [];
+  for (const cid of S.classIds) for (const [k, id] of Object.entries(S.sched[cid] || {})) {
+    if (!inGrid(k)) continue;
+    const t = teacherOf(ld(id)); if (!t) continue;
+    const kk = t + '|' + k;
+    if (seen[kk] && seen[kk] !== cid) out.push({ t, k, a: seen[kk], b: cid }); else seen[kk] = cid;
+  }
+  return out;
+}
 
 // ---------- Otomatik öğretmen seçimi (aynı branşta birden çok öğretmen) ----------
-function resolveAuto() {
+// Seçilen öğretmen kalıcıdır: veriler değişince yalnızca henüz öğretmeni olmayan (ya da öğretmeni artık uymayan)
+// dersler için seçim yapılır. Aksi hâlde bir saat değişikliği atamaları kaydırıp programda gizli çakışma doğururdu.
+// fresh = true yalnızca "Otomatik Dağıt"ta: program baştan kurulduğu için seçim de baştan yapılır.
+function resolveAuto(fresh = false) {
+  const prev = fresh ? {} : S.auto || {};
   S.auto = {};
   const hours = {};
   for (const l of S.load) if (l.teacherId) hours[l.teacherId] = (hours[l.teacherId] || 0) + +l.hours;
-  const autos = S.load.filter(l => !l.teacherId && sub(l.subjectId)).sort((a, b) => b.hours - a.hours);
+  for (const l of S.load) {
+    if (l.teacherId || !sub(l.subjectId) || !prev[l.id]) continue;
+    const t = tch(prev[l.id]), br = sub(l.subjectId).branch || sub(l.subjectId).name;
+    if (t && t.branch === br) { S.auto[l.id] = t.id; hours[t.id] = (hours[t.id] || 0) + +l.hours; }
+  }
+  const autos = S.load.filter(l => !l.teacherId && sub(l.subjectId) && !S.auto[l.id]).sort((a, b) => b.hours - a.hours);
   for (const l of autos) {
     const br = sub(l.subjectId).branch || sub(l.subjectId).name;
     const cands = S.teachers.filter(t => t.branch === br);
@@ -110,7 +132,7 @@ function resolveAuto() {
 
 // ---------- Otomatik dağıtım ----------
 function schedule() {
-  resolveAuto();
+  resolveAuto(true);
   const D = S.days, P = S.periods, crossesLunch = p => +S.lunchAfter > 0 && p === +S.lunchAfter - 1;
   const units = [];
   for (const l of S.load) {
@@ -221,6 +243,7 @@ function problems() {
     const t = teacherOf(l), tt = tch(t);
     let why = 'öğretmen ile sınıfın ortak boş saati kalmadı; elle yerleştirin ya da müsaitliği genişletin';
     if (!t) why = `"${s.branch || s.name}" branşında öğretmen yok`;
+    else if (l.block && +S.maxSame < 2) why = '"Bir ders günde en çok" 1 iken 2 saatlik blok ders yerleşemez; sınırı 2 yapın ya da bu derste blok seçimini kaldırın';
     else if (S.load.filter(o => teacherOf(o) === t).reduce((n, o) => n + +o.hours, 0) > availOf(tt)) why = `${shortName(tt.name)} için toplam ders saati müsait saatinden fazla`;
     else if (S.load.filter(o => o.classId === l.classId).reduce((n, o) => n + +o.hours, 0) > slotsN()) why = 'sınıfın haftalık ders toplamı, programdaki saat sayısından fazla';
     out.push({ l, miss, why });
@@ -232,15 +255,24 @@ function problems() {
 function renderStatus() {
   const total = S.load.filter(l => sub(l.subjectId) && OA.classes.get(l.classId)).reduce((n, l) => n + +l.hours, 0);
   const placed = S.load.reduce((n, l) => n + Math.min(+l.hours, placedCount(l)), 0);
-  const pr = problems();
+  const pr = problems(), cf = conflicts();
   $('#status').innerHTML = total
     ? `<span>📊 ${classes().length} sınıf · ${S.teachers.length} öğretmen · ${total} ders saati</span>
        <span class="meter"><i style="width:${total ? placed / total * 100 : 0}%"></i></span>
        <span>${placed} / ${total} yerleşti</span>
        ${!placed ? '<span class="chip">Henüz dağıtılmadı — "Otomatik Dağıt"a basın</span>'
-         : pr.length ? `<button class="btn sm danger" id="btnProb">⚠️ ${pr.reduce((n, x) => n + x.miss, 0)} saat yerleşmedi</button>` : '<span class="chip ok">✔ Tamamı yerleşti</span>'}`
+         : pr.length ? `<button class="btn sm danger" id="btnProb">⚠️ ${pr.reduce((n, x) => n + x.miss, 0)} saat yerleşmedi</button>` : cf.length ? '' : '<span class="chip ok">✔ Tamamı yerleşti</span>'}
+       ${cf.length ? `<button class="btn sm danger" id="btnConf">⛔ ${cf.length} öğretmen çakışması</button>` : ''}`
     : '<span>Başlamak için Veriler sekmesinde ders, öğretmen ve sınıf ders yüklerini girin ya da örnek okul yedeğini yükleyin (💾).</span>';
   $('#btnProb')?.addEventListener('click', showProblems);
+  $('#btnConf')?.addEventListener('click', () => {
+    const msg = conflicts().map(c => { const [d, p] = c.k.split('-').map(Number); return `• ${tch(c.t)?.name}: ${DAYS[d]} ${p + 1}. saat — ${cName(c.a)} ve ${cName(c.b)}`; }).join('\n');
+    alert(`Aynı öğretmen aynı saatte iki sınıfta:
+
+${msg}
+
+Sınıf Programı'nda bu saatlerden birini değiştirin ya da "Otomatik Dağıt" ile yeniden dağıtın.`);
+  });
 }
 function showProblems() {
   const pr = problems();
@@ -399,7 +431,15 @@ function bindData() {
     const b = e.target.closest('button'); if (!b) return;
     const row = b.closest('[data-id]');
     if (b.dataset.c) { S.cls = b.dataset.c; save(); renderData(); return; }
-    if (b.dataset.v && b.parentElement.id === 'daysSeg') { S.days = +b.dataset.v; save(); renderData(); renderStatus(); return; }
+    if (b.dataset.v && b.parentElement.id === 'daysSeg') {
+      const nd = +b.dataset.v;
+      // Gün sayısı azalınca dışarıda kalan (Cumartesi) dersler sessizce gizlenmez: onay alınıp programdan çıkarılır
+      const gone = nd < S.days ? Object.values(S.sched).reduce((n, m) => n + Object.keys(m).filter(k => +k.split('-')[0] >= nd).length, 0) : 0;
+      if (gone && !confirm(`Cumartesiye yerleşmiş ${gone} ders saati programdan çıkarılacak (yerleşmemiş sayılacak). Devam edilsin mi?`)) return;
+      S.days = nd;
+      if (gone) for (const m of Object.values(S.sched)) for (const k of Object.keys(m)) if (+k.split('-')[0] >= nd) delete m[k];
+      save(); renderData(); renderStatus(); return;
+    }
     if (b.dataset.del != null && row) {
       if (row.classList.contains('r-sub')) {
         if (S.load.some(l => l.subjectId === row.dataset.id) && !confirm('Bu ders, sınıfların ders yükünden de silinsin mi?')) return;
@@ -582,24 +622,31 @@ function cellDialog(d, p) {
   const cid = S.cls, cur = ld(S.sched[cid]?.[key(d, p)]);
   const items = S.load.filter(l => l.classId === cid && sub(l.subjectId)).map(l => {
     const t = teacherOf(l), busy = t && teacherAt(t, d, p), off = t && isOff(tch(t), d, p);
-    const block = busy && busy.cid !== cid ? `${shortName(tch(t).name)} bu saatte ${cName(busy.cid)} sınıfında` : off ? `${shortName(tch(t).name)} bu saatte müsait değil` : '';
-    return { l, block, n: placedCount(l) };
+    // Başka sınıftaki ders engeller; "müsait değil" işareti öğretmen penceresindeki gibi yalnızca uyarıdır
+    const block = busy && busy.cid !== cid ? `${shortName(tch(t).name)} bu saatte ${cName(busy.cid)} sınıfında` : '';
+    const warn = off ? `${shortName(tch(t).name)} bu saatte müsait değil olarak işaretli` : '';
+    return { l, block, warn, n: placedCount(l) };
   });
   const wrap = document.createElement('div');
   wrap.className = 'modal-back no-print';
   wrap.innerHTML = `<div class="modal"><div class="modal-hero"><div class="modal-emoji">🗓️</div><div><div class="eyebrow">${esc(cName(cid))} · ${DAYS[d]} ${p + 1}. ders</div><h2>Ders seçin</h2></div></div>
-    <div class="pick-list">${items.map(x => { const s = sub(x.l.subjectId); return `<button class="btn" data-l="${x.l.id}" style="--lc:${s.color}" ${x.block ? 'disabled' : ''}><span>${esc(s.name)} <small>${esc(tch(teacherOf(x.l))?.name || '')}</small></span><small>${x.block ? '⛔ ' + esc(x.block) : `${x.n}/${x.l.hours} yerleşti`}</small></button>`; }).join('')}</div>
+    <div class="pick-list">${items.map(x => { const s = sub(x.l.subjectId); return `<button class="btn" data-l="${x.l.id}" style="--lc:${s.color}" ${x.block ? 'disabled' : ''}><span>${esc(s.name)} <small>${esc(tch(teacherOf(x.l))?.name || '')}</small></span><small>${x.block ? '⛔ ' + esc(x.block) : x.warn ? '⚠️ ' + esc(x.warn) : `${x.n}/${x.l.hours} yerleşti${x.n >= +x.l.hours ? ' (dolu)' : ''}`}</small></button>`; }).join('')}</div>
     <div class="modal-foot" style="margin-top:14px">${cur ? '<button class="btn danger" data-clear>🧽 Boşalt</button>' : '<span></span>'}<button class="btn" data-no>Kapat</button></div></div>`;
   document.body.appendChild(wrap);
+  const off = OA.onEscape(() => close()), close = () => { off(); wrap.remove(); };
   wrap.onclick = e => {
     const b = e.target.closest('button');
-    if (e.target === wrap || b?.dataset.no != null) return wrap.remove();
+    if (e.target === wrap || b?.dataset.no != null) return close();
     if (!b) return;
     S.sched[cid] = S.sched[cid] || {};
     if (b.dataset.clear != null) delete S.sched[cid][key(d, p)];
-    else if (b.dataset.l) S.sched[cid][key(d, p)] = b.dataset.l;
-    else return;
-    wrap.remove(); save(); renderAll();
+    else if (b.dataset.l) {
+      const it = items.find(x => x.l.id === b.dataset.l);
+      if (it.warn && !confirm(`${it.warn}. Yine de yerleştirilsin mi?`)) return;
+      if (it.n >= +it.l.hours && cur?.id !== it.l.id && !confirm(`Bu dersin haftalık ${it.l.hours} saatinin hepsi zaten yerleşti. Bir saat daha eklensin mi?`)) return;
+      S.sched[cid][key(d, p)] = b.dataset.l;
+    } else return;
+    close(); save(); renderAll();
   };
 }
 
@@ -618,9 +665,10 @@ function teacherCellDialog(d, p) {
     <div class="pick-list">${items.map(x => { const s = sub(x.l.subjectId); return `<button class="btn" data-l="${x.l.id}" style="--lc:${s.color}" ${x.block || x.here ? 'disabled' : ''}><span>${esc(cName(x.l.classId))} · ${esc(s.name)}</span><small>${x.here ? '✔ şu an burada' : x.block ? '⛔ ' + esc(x.block) : `${x.n}/${x.l.hours} yerleşti`}</small></button>`; }).join('') || '<p class="small">Bu öğretmene atanmış ders yok.</p>'}</div>
     <div class="modal-foot" style="margin-top:14px">${cur ? '<button class="btn danger" data-clear>🧽 Boşalt</button>' : '<span></span>'}<button class="btn" data-no>Kapat</button></div></div>`;
   document.body.appendChild(wrap);
+  const offEsc = OA.onEscape(() => close()), close = () => { offEsc(); wrap.remove(); };
   wrap.onclick = e => {
     const b = e.target.closest('button');
-    if (e.target === wrap || b?.dataset.no != null) return wrap.remove();
+    if (e.target === wrap || b?.dataset.no != null) return close();
     if (!b) return;
     if (b.dataset.clear != null) delete S.sched[cur.cid][key(d, p)];
     else if (b.dataset.l) {
@@ -629,7 +677,7 @@ function teacherCellDialog(d, p) {
       if (cur) delete S.sched[cur.cid][key(d, p)];
       (S.sched[l.classId] ||= {})[key(d, p)] = l.id;
     } else return;
-    wrap.remove(); save(); renderAll();
+    close(); save(); renderAll();
   };
 }
 
@@ -730,15 +778,17 @@ function printPages(what, color) {
   };
   const carsafPage = mode => {
     const rowsList = mode === 'sinif' ? classes().map(c => ({ id: c.id, name: c.name })) : S.teachers.map(t => ({ id: t.id, name: shortName(t.name) }));
+    // Kalabalık okulda (26+ satır) hücreler tek satıra iner, çarşaf tek A4'e sığar; sığmazsa başlık her sayfada tekrarlanır
+    const dense = rowsList.length > 26, br = dense ? ' ' : '<br>';
     const h1 = `<tr><th class="rh" rowspan="2" style="width:${mode === 'sinif' ? 46 : 74}px">${mode === 'sinif' ? 'Sınıf' : 'Öğretmen'}</th>${DAYS.slice(0, S.days).map(d => `<th colspan="${S.periods}" class="dsep">${d}</th>`).join('')}</tr>`;
     const h2 = `<tr>${Array.from({ length: S.days }, () => Array.from({ length: S.periods }, (_, p) => `<th class="${p === 0 ? 'dsep' : ''}">${p + 1}</th>`).join('')).join('')}</tr>`;
     const body = rowsList.map(r => `<tr><td class="rh">${esc(r.name)}</td>${Array.from({ length: S.days }, (_, d) => Array.from({ length: S.periods }, (_, p) => {
       const sep = p === 0 ? 'dsep' : '';
-      if (mode === 'sinif') { const l = ld(S.sched[r.id]?.[key(d, p)]), s = l && sub(l.subjectId); return `<td class="${sep}" style="${s ? bg(s.color) : ''}">${s ? esc(s.short || s.name.slice(0, 4)) + '<br>' + esc(OA.initials(tch(teacherOf(l))?.name || '')) : ''}</td>`; }
+      if (mode === 'sinif') { const l = ld(S.sched[r.id]?.[key(d, p)]), s = l && sub(l.subjectId); return `<td class="${sep}" style="${s ? bg(s.color) : ''}">${s ? esc(s.short || s.name.slice(0, 4)) + br + esc(OA.initials(tch(teacherOf(l))?.name || '')) : ''}</td>`; }
       const at = teacherAt(r.id, d, p), s = at && sub(at.l.subjectId);
-      return `<td class="${sep}" style="${s ? bg(s.color) : ''}">${s ? esc(cName(at.cid)) + '<br>' + esc(s.short || '') : ''}</td>`;
+      return `<td class="${sep}" style="${s ? bg(s.color) : ''}">${s ? esc(cName(at.cid)) + br + esc(s.short || '') : ''}</td>`;
     }).join('')).join('')}</tr>`).join('');
-    return `<div class="paper land">${head(mode === 'sinif' ? 'Okul Ders Programı (Sınıflara Göre)' : 'Okul Ders Programı (Öğretmenlere Göre)')}<table class="p-cs"><thead>${h1}${h2}</thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="paper land">${head(mode === 'sinif' ? 'Okul Ders Programı (Sınıflara Göre)' : 'Okul Ders Programı (Öğretmenlere Göre)')}<table class="p-cs${dense ? ' dense' : ''}"><thead>${h1}${h2}</thead><tbody>${body}</tbody></table></div>`;
   };
   let pages = [];
   if (what === 'cls1') { if (!S.cls) return OA.toast('Sınıf seçili değil'); pages = [classPage(S.cls)]; }
