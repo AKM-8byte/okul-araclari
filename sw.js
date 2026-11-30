@@ -1,6 +1,6 @@
 // Okul Araçları — service worker
 // Yeni araç/dosya eklenince PRECACHE listesine ekleyin ve VERSION değerini artırın.
-const VERSION = 'oa-v1';
+const VERSION = 'oa-v2';
 const PRECACHE = [
   "./",
   "index.html",
@@ -30,6 +30,30 @@ const PRECACHE = [
   "assets/fonts.css",
   "assets/fonts/nunito-latin-ext.woff2",
   "assets/fonts/nunito-latin.woff2",
+  "assets/fonts-ekstra.css",
+  "assets/fonts/archivo-black-latin-ext.woff2",
+  "assets/fonts/archivo-black-latin.woff2",
+  "assets/fonts/baloo-2-latin-ext.woff2",
+  "assets/fonts/baloo-2-latin.woff2",
+  "assets/fonts/bebas-neue-latin-ext.woff2",
+  "assets/fonts/bebas-neue-latin.woff2",
+  "assets/fonts/caveat-latin-ext.woff2",
+  "assets/fonts/caveat-latin.woff2",
+  "assets/fonts/fredoka-latin-ext.woff2",
+  "assets/fonts/fredoka-latin.woff2",
+  "assets/fonts/great-vibes-latin-ext.woff2",
+  "assets/fonts/great-vibes-latin.woff2",
+  "assets/fonts/material-symbols-rounded.woff2",
+  "assets/fonts/merriweather-latin-ext.woff2",
+  "assets/fonts/merriweather-latin.woff2",
+  "assets/fonts/pacifico-latin-ext.woff2",
+  "assets/fonts/pacifico-latin.woff2",
+  "assets/fonts/patrick-hand-latin-ext.woff2",
+  "assets/fonts/patrick-hand-latin.woff2",
+  "assets/fonts/playfair-display-latin-ext.woff2",
+  "assets/fonts/playfair-display-latin.woff2",
+  "assets/fonts/righteous-latin-ext.woff2",
+  "assets/fonts/righteous-latin.woff2",
   "assets/vendor/qrcode.min.js",
   "assets/vendor/xlsx.full.min.js",
   "assets/icons/apple-touch-icon.png",
