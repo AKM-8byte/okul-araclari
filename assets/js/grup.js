@@ -20,6 +20,10 @@ const esc = OA.esc;
 const COLORS = ['#f97316', '#3b82f6', '#10b981', '#a855f7', '#ef4444', '#0ea5e9', '#eab308', '#ec4899', '#14b8a6', '#6366f1', '#84cc16', '#f43f5e'];
 const FUN = [['🦁', 'Aslanlar'], ['🦅', 'Kartallar'], ['🐬', 'Yunuslar'], ['🐯', 'Kaplanlar'], ['🦉', 'Baykuşlar'], ['🐼', 'Pandalar'], ['🦊', 'Tilkiler'], ['🐧', 'Penguenler'], ['🦒', 'Zürafalar'], ['🐢', 'Kaplumbağalar'], ['🐝', 'Arılar'], ['🦋', 'Kelebekler']];
 let S = { classId: OA.classes.active()?.id || '__manual', manual: '', mode: 'count', num: 4, fun: true, leader: true, splitTalk: false, absent: {}, pairs: [], groups: [], ...OA.store.get(KEY, {}) };
+// Silinmiş bir sınıf seçili kaldıysa etkin / ilk sınıfa geçilir (yoksa liste boş görünürdü)
+if (S.classId !== '__manual' && !OA.classes.get(S.classId)) S.classId = OA.classes.active()?.id || '__manual';
+// "Gelmedi" işaretleri yalnızca o gün için geçerlidir; ertesi gün herkes yeniden havuzdadır
+if (S.absentDay !== OA.today()) { S.absent = {}; S.absentDay = OA.today(); }
 const save = () => OA.store.set(KEY, S);
 
 function students() {
@@ -55,7 +59,7 @@ function make() {
   const list = students().filter(s => !S.absent[s.id]);
   if (list.length < 2) return OA.toast('Grup oluşturmak için en az 2 öğrenci gerekli');
   const g = Math.max(1, Math.min(list.length, S.mode === 'count' ? S.num : Math.ceil(list.length / Math.max(1, S.num))));
-  const shuffle = a => a.sort(() => Math.random() - .5);
+  const shuffle = OA.shuffle;
   const talk = talkers();
   const isTalk = s => S.splitTalk && talk.has(OA.up(s.name));
   // Ayrı oturmalılar önce sırayla dağıtılır, sonra diğerleri; böylece gruplar hem eşit hem dengeli olur

@@ -223,7 +223,7 @@ $('#stage').addEventListener('click', e => {
 
 $('#btnPrint').onclick = () => { renderPaper(); window.print(); };
 $('#btnXls').onclick = () => {
-  if (typeof XLSX === 'undefined') return OA.toast('Excel aracı yüklenemedi, internet bağlantınızı kontrol edin');
+  if (typeof XLSX === 'undefined') return OA.toast('Excel aracı yüklenemedi; sayfayı yenileyip tekrar deneyin');
   const p = plan(), extra = Object.keys(COLS).filter(k => S.cols[k]);
   const aoa = [['Ay', 'Hafta', 'Tarih', 'Saat', 'Ünite', 'Kazanımlar / Konular', ...extra.map(k => COLS[k])]];
   for (const r of p.rows) {

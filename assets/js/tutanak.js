@@ -26,12 +26,13 @@ const HAZIR = {
   'Diğer': ['Açılış', 'Dilek ve temenniler', 'Kapanış']
 };
 const blank = () => ({
-  okul: '', tur: 'Öğretmenler Kurulu', turDiger: '', yil: eduYear(), no: '', tarih: new Date().toISOString().slice(0, 10), saat: '', yer: '',
+  okul: '', tur: 'Öğretmenler Kurulu', turDiger: '', yil: eduYear(), no: '', tarih: OA.today(), saat: '', yer: '',
   kisiler: [{ ad: '', gorev: 'Okul Müdürü', rol: 'Başkan' }, { ad: '', gorev: 'Öğretmen', rol: 'Üye' }],
   gundem: [{ baslik: '', metin: '' }],
   kararlar: ['']
 });
 let S = OA.store.get(KEY, null) || blank();
+OA.freshDate(S);
 const save = () => OA.store.set(KEY, S);
 
 function trDate(v) {
@@ -102,7 +103,7 @@ function renderDoc() {
 const form = document.querySelector('.form-panel');
 form.addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.f) { S[t.dataset.f] = t.value; if (t.dataset.f === 'tur') $('#turDigerWrap').style.visibility = S.tur === 'Diğer' ? 'visible' : 'hidden'; }
+  if (t.dataset.f) { S[t.dataset.f] = t.value; OA.markDate(S, t.dataset.f, t.value); if (t.dataset.f === 'tur') $('#turDigerWrap').style.visibility = S.tur === 'Diğer' ? 'visible' : 'hidden'; }
   else if (t.dataset.l) {
     const list = S[t.dataset.l], i = +t.dataset.i;
     if (t.dataset.p) list[i][t.dataset.p] = t.value; else list[i] = t.value;

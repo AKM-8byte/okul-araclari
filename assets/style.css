@@ -211,3 +211,6 @@ select.input{cursor:pointer}
   .print-holder .paper{width:auto;min-height:0;padding:0;box-shadow:none;margin:0}
   .print-holder .paper + .paper{break-before:page}
 }
+
+/* Geçersiz değer (ör. 0–100 dışı not) */
+.input.bad-in{border-color:var(--bad)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 22%,transparent);color:var(--bad)}

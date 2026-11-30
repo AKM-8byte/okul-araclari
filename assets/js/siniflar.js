@@ -67,15 +67,11 @@ function renderEditor() {
   bindEditor(c);
 }
 
+// Aynı ad + aynı numara atlanır; aynı adlı farklı numaralı öğrenciler eklenir (bkz. OA.mergeStudents)
 function addTo(c, rows) {
-  const have = new Set(c.students.map(s => s.name));
-  let n = 0;
-  for (const r of rows) {
-    const name = OA.up(r.name);
-    if (name && !/^\d+$/.test(name) && !have.has(name)) { c.students.push({ id: OA.uid(), no: String(r.no ?? '').trim(), name }); have.add(name); n++; }
-  }
+  const res = OA.mergeStudents(c.students, rows);
   C.save(c); renderAll();
-  return n;
+  return res;
 }
 
 function bindEditor(c) {
@@ -99,7 +95,8 @@ function bindEditor(c) {
   };
   const addOne = () => {
     if (!$('#newName').value.trim()) return;
-    addTo(c, [{ no: $('#newNo').value, name: $('#newName').value }]);
+    const res = addTo(c, [{ no: $('#newNo').value, name: $('#newName').value }]);
+    if (res.dup) toast('Bu ad ve numarayla kayıtlı bir öğrenci zaten var. Aynı adlı başka bir öğrenciyse numarasını yazın.', { ms: 5000 });
     $('#newNo').focus();
   };
   $('#btnAdd').onclick = addOne;
@@ -114,7 +111,7 @@ function bindEditor(c) {
   $('#btnXls').onclick = () => $('#file').click();
   $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) readExcel(f, c); };
   $('#btnExport').onclick = () => {
-    if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi, internet bağlantınızı kontrol edin');
+    if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi; sayfayı yenileyip tekrar deneyin');
     const ws = XLSX.utils.aoa_to_sheet([['No', 'Ad Soyad'], ...c.students.map(s => [s.no, s.name])]);
     ws['!cols'] = [{ wch: 8 }, { wch: 28 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Öğrenciler');
@@ -136,13 +133,7 @@ function pasteDialog(c) {
   const ta = wrap.querySelector('textarea'); ta.focus();
   wrap.querySelector('[data-no]').onclick = () => wrap.remove();
   wrap.querySelector('[data-ok]').onclick = () => {
-    const rows = ta.value.split(/\r?\n/).map(l => {
-      const parts = l.split('\t').map(x => x.trim()).filter(Boolean);
-      if (parts.length > 1 && /^\d+$/.test(parts[0])) return { no: parts[0], name: parts.slice(1).join(' ') };
-      const m = l.trim().match(/^(\d+)[.)\s-]+(.+)$/);
-      return m ? { no: m[1], name: m[2] } : { name: parts.join(' ') };
-    });
-    wrap.remove(); toast(`${addTo(c, rows)} öğrenci eklendi`);
+    wrap.remove(); toast(addTo(c, OA.parseStudentLines(ta.value)).msg, { ms: 5000 });
   };
 }
 
@@ -150,30 +141,20 @@ function fromTools(c) {
   const sira = OA.store.get('siraAyarlama.v1', null)?.students || [];
   const not = OA.store.get('oa.notCizelgesi', null)?.students || [];
   if (!sira.length && !not.length) return toast('Diğer araçlarda kayıtlı öğrenci bulunamadı');
-  const n = addTo(c, [...not.map(s => ({ no: s.no, name: s.name })), ...sira.map(s => ({ name: s.name }))]);
-  toast(`${n} öğrenci eklendi (Sınıf Oturma Düzeni ve Not Çizelgesi'nden)`);
+  const res = addTo(c, [...not.map(s => ({ no: s.no, name: s.name })), ...sira.map(s => ({ name: s.name }))]);
+  toast(`${res.msg} (Sınıf Oturma Düzeni ve Not Çizelgesi'nden)`, { ms: 5000 });
 }
 
 function readExcel(f, c) {
-  if (typeof XLSX === 'undefined') return toast('Excel okuyucu yüklenemedi, internet bağlantınızı kontrol edin');
+  if (typeof XLSX === 'undefined') return toast('Excel okuyucu yüklenemedi; sayfayı yenileyip tekrar deneyin');
   const rd = new FileReader();
   rd.onload = ev => {
     try {
       const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }).filter(r => r.some(x => String(x).trim()));
-      const isNum = v => v !== '' && !isNaN(+v);
-      const hi = rows.slice(0, 6).findIndex(r => r.some(x => /ad|isim|öğrenci|ogrenci/i.test(String(x))));
-      const head = hi >= 0 ? rows[hi].map(x => String(x).toLocaleLowerCase('tr').trim()) : [];
-      const data = hi >= 0 ? rows.slice(hi + 1) : rows;
-      const width = Math.max(...rows.map(r => r.length));
-      let nameCol = head.findIndex(h => /ad[ıi]? ?soyad|isim|öğrenci ad|^ad$/.test(h));
-      const surCol = head.findIndex(h => /^soyad/.test(h));
-      if (nameCol < 0) for (let k = 0; k < width && nameCol < 0; k++) if (data.filter(r => String(r[k]).trim() && !isNum(r[k])).length > data.length / 2) nameCol = k;
-      let noCol = head.findIndex(h => /^(no|numara|okul no|öğrenci no|ogrenci no|okul numarası)$/.test(h));
-      if (noCol < 0 && nameCol > 0 && data.every(r => !String(r[nameCol - 1]).trim() || isNum(r[nameCol - 1]))) noCol = nameCol - 1;
-      if (nameCol < 0) return toast('Ad sütunu bulunamadı');
-      const n = addTo(c, data.map(r => ({ no: noCol >= 0 ? r[noCol] : '', name: String(r[nameCol]) + (surCol >= 0 ? ' ' + r[surCol] : '') })));
-      toast(`${n} öğrenci eklendi`);
+      const col = OA.findStudentColumns(rows);
+      if (col.nameCol < 0) return toast('Ad sütunu bulunamadı. İlk satırda "Adı Soyadı" ya da "Adı" ve "Soyadı" başlıkları olmalı.', { ms: 6000 });
+      toast(addTo(c, col.data.map(col.student)).msg, { ms: 5000 });
     } catch (err) { console.error(err); toast('Dosya okunamadı: ' + err.message); }
   };
   rd.readAsArrayBuffer(f);

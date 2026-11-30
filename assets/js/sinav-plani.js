@@ -19,11 +19,12 @@ const $ = s => document.querySelector(s);
 const esc = OA.esc;
 const COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#6366f1', '#84cc16'];
 let S = {
-  okul: '', sinav: '1. Dönem Ortak Sınavı', ders: '', tarih: new Date().toISOString().slice(0, 10), saat: '',
+  okul: '', sinav: '1. Dönem Ortak Sınavı', ders: '', tarih: OA.today(), saat: '',
   classes: [], salons: [{ id: 's1', name: 'Salon 1', rows: 6, cols: 3, per: 2 }, { id: 's2', name: 'Salon 2', rows: 6, cols: 3, per: 2 }],
   plan: {}, view: 's1', pr: { grid: true, door: true, sign: true, general: true, byClass: true }, prSkip: [], listCls: '',
   ...OA.store.get(KEY, {})
 };
+OA.freshDate(S);
 const save = () => OA.store.set(KEY, S);
 let selSeat = null;
 
@@ -196,7 +197,7 @@ $('#btnAddS').onclick = () => {
   const s = { id: OA.uid(), name: `Salon ${S.salons.length + 1}`, rows: last.rows, cols: last.cols, per: last.per };
   S.salons.push(s); save(); render();
 };
-document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => { S[el.dataset.k] = el.value; save(); }));
+document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input', () => { S[el.dataset.k] = el.value; OA.markDate(S, el.dataset.k, el.value); save(); }));
 $('#tabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { S.view = b.dataset.view; selSeat = null; save(); renderView(); } });
 $('#view').addEventListener('click', e => {
   const lc = e.target.closest('[data-lc]');

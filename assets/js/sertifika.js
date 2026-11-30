@@ -29,10 +29,11 @@ const ACCENTS = ['#b8860b', '#1e3a8a', '#b91c1c', '#047857', '#7c3aed', '#ea580c
 const EMOJIS = ['🏆', '🥇', '🥈', '🥉', '⭐', '🎖️', '🏅', '📚', '🎓', '🌟', '🙏', '🤝', '❤️', ''];
 let S = {
   type: 'tesekkur', design: 'klasik', accent: '#b8860b', emoji: '', mode: 'tek', okul: '', title: TYPES.tesekkur[2], sub: 'Sayın', text: TYPES.tesekkur[3],
-  derece: 'Birincilik', tarih: new Date().toISOString().slice(0, 10), s1n: '', s1t: 'Sınıf Öğretmeni', s2n: '', s2t: 'Okul Müdürü',
+  derece: 'Birincilik', tarih: OA.today(), s1n: '', s1t: 'Sınıf Öğretmeni', s2n: '', s2t: 'Okul Müdürü',
   tekAd: '', tekSinif: '', classId: OA.classes.active()?.id || '', off: {}, manual: '', page: 0,
   ...OA.store.get(KEY, {})
 };
+OA.freshDate(S);
 // Rozet artık varsayılan olarak kapalı: eski kayıtlarda belge türünden gelen rozet bir kez kapatılır
 if (!S.rozetKapali) { if (Object.values(TYPES).some(t => t[0] === S.emoji)) S.emoji = ''; S.rozetKapali = true; }
 const save = () => OA.store.set(KEY, S);
@@ -118,7 +119,7 @@ $('#form').addEventListener('click', e => {
 });
 $('#form').addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.k) { S[t.dataset.k] = t.value; if (t.dataset.k === 'accent') document.querySelectorAll('[data-acc]').forEach(b => b.classList.remove('on')); }
+  if (t.dataset.k) { S[t.dataset.k] = t.value; OA.markDate(S, t.dataset.k, t.value); if (t.dataset.k === 'accent') document.querySelectorAll('[data-acc]').forEach(b => b.classList.remove('on')); }
   else if (t.dataset.sid) { t.checked ? delete S.off[t.dataset.sid] : (S.off[t.dataset.sid] = 1); }
   else return;
   save(); renderPreview();

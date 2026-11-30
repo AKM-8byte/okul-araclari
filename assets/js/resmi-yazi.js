@@ -16,7 +16,7 @@ OA.topbar({
 const KEY = 'oa.resmiYazi';
 const $ = s => document.querySelector(s);
 const esc = OA.esc;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = OA.today;
 const COMMON = [['okul', 'Okul adı', 'text', 'ör. Atatürk Ortaokulu'], ['ilce', 'İlçe / il', 'text', 'ör. Çankaya / ANKARA'], ['tarih', 'Tarih', 'date']];
 const ph = (v, label) => v ? esc(v) : `<span class="ph">${esc(label)}</span>`;
 const d = v => OA.trDate(v);
@@ -85,6 +85,7 @@ const TEMPLATES = {
 };
 
 let S = { tpl: 'izin', common: { tarih: today() }, v: {}, ...OA.store.get(KEY, {}) };
+OA.freshDate(S.common);
 const save = () => OA.store.set(KEY, S);
 const vals = () => ({ ...TEMPLATES[S.tpl].defaults, ...S.common, ...S.v[S.tpl] });
 
@@ -142,7 +143,7 @@ function renderDoc() {
 $('#tpls').addEventListener('click', e => { const b = e.target.closest('[data-tpl]'); if (b) { S.tpl = b.dataset.tpl; save(); renderForm(); renderDoc(); } });
 $('#form').addEventListener('input', e => {
   const k = e.target.dataset.k; if (!k) return;
-  if (COMMON.some(c => c[0] === k)) S.common[k] = e.target.value;
+  if (COMMON.some(c => c[0] === k)) { S.common[k] = e.target.value; OA.markDate(S.common, k, e.target.value); }
   else { S.v[S.tpl] = S.v[S.tpl] || {}; S.v[S.tpl][k] = e.target.value; }
   save(); renderDoc();
 });

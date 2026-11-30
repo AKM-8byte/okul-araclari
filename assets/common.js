@@ -158,6 +158,9 @@
     return { n: 1, label: 'Geçmez', cls: 'bad' };
   }
 
+  // MEB: dönem puanı virgülden sonra 4 basamakla hesaplanır; yarım ve üstü kesir bir üst tam sayıya yuvarlanır (69,6 → 70).
+  // Takdir / teşekkür için kullanılan ağırlıklı ortalama yuvarlanmaz (84,98 takdir almaz).
+  const roundScore = x => x == null || isNaN(x) ? null : Math.floor(+(+x).toFixed(4) + 0.5);
   const fmt = (n, d = 2) => n == null || isNaN(n) ? '—' : (+n.toFixed(d)).toLocaleString('tr-TR');
 
   let uidN = 0;
@@ -168,6 +171,9 @@
   // Yerel tarih (YYYY-MM-DD). toISOString UTC verdiği için Türkiye'de gece 00-03 arası bir önceki günü yazar.
   const isoLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const today = () => isoLocal();
+  // Belge tarihi: kullanıcı elle seçmediyse (obj.<key>Elle) her açılışta bugüne çekilir; eski tarihli belge çıkmaz
+  const freshDate = (obj, key = 'tarih') => { if (!obj[key + 'Elle'] || !obj[key]) obj[key] = today(); return obj; };
+  const markDate = (obj, key, value) => { if (key === 'tarih') obj.tarihElle = !!value && value !== today(); };
   // Fisher-Yates: her sıralama eşit olasılıklı (sort(() => Math.random() - .5) listenin başını kayırır)
   const shuffle = arr => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const eduYear = () => { const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 7 ? `${y}-${y + 1}` : `${y - 1}-${y}`; };
@@ -196,6 +202,54 @@
       return this.save({ id: uid(), name: name || 'Yeni Sınıf', students: students.map(s => ({ id: uid(), no: String(s.no ?? '').trim(), name: up(s.name) })).filter(s => s.name) });
     }
   };
+
+  // ---------- Öğrenci listesi içe aktarma (Sınıflarım, Not Çizelgesi, Oturma Düzeni ortak) ----------
+  // Yapıştırılan metin: "12<TAB>AHMET<TAB>YILMAZ", "12. Ahmet Yılmaz", "12 Ahmet Yılmaz" ya da yalnızca ad
+  function parseStudentLines(text) {
+    return String(text).split(/\r?\n/).map(l => {
+      const parts = l.split('\t').map(x => x.trim()).filter(Boolean);
+      if (parts.length > 1 && /^\d+$/.test(parts[0])) return { no: parts[0], name: parts.slice(1).join(' ') };
+      const m = l.trim().match(/^(\d+)[.)\s-]+(.+)$/);
+      return m ? { no: m[1], name: m[2] } : { name: parts.join(' ') };
+    }).filter(r => r.name || r.no);
+  }
+  // Excel satırlarında başlık, ad, soyad ve numara sütunlarını bulur (e-Okul: "Sıra No | Öğrenci No | Adı | Soyadı")
+  function findStudentColumns(rows) {
+    const isNum = v => v !== '' && v != null && !isNaN(+String(v).replace(',', '.'));
+    const low = r => r.map(x => String(x ?? '').toLocaleLowerCase('tr').trim());
+    const NAME = /^(ad[ıi]?|ad[ıi]? ?soyad[ıi]?|ad[ıi]? ve soyad[ıi]?|isim|isim soyisim|öğrenci( ad[ıi]?)?|ogrenci( adi)?|öğrencinin ad[ıi]( soyad[ıi])?|name)$/;
+    const hi = rows.slice(0, 8).findIndex(r => low(r).some(h => NAME.test(h) || /^soyad/.test(h)));
+    const head = hi >= 0 ? low(rows[hi]) : [];
+    const data = hi >= 0 ? rows.slice(hi + 1) : rows;
+    const width = Math.max(0, ...rows.map(r => r.length));
+    const surCol = head.findIndex(h => /^soyad[ıi]?$/.test(h));
+    let nameCol = head.findIndex((h, i) => i !== surCol && NAME.test(h));
+    if (nameCol < 0) for (let k = 0; k < width && nameCol < 0; k++)
+      if (k !== surCol && data.filter(r => String(r[k] ?? '').trim() && !isNum(r[k])).length > data.length / 2) nameCol = k;
+    let noCol = head.findIndex(h => /^(no|numara|okul no|okul numaras[ıi]|öğrenci no|ogrenci no|öğrenci numaras[ıi])$/.test(h));
+    if (noCol < 0 && hi < 0 && nameCol > 0 && data.every(r => !String(r[nameCol - 1] ?? '').trim() || isNum(r[nameCol - 1]))) noCol = nameCol - 1;
+    return { hi, head, data, nameCol, surCol, noCol, isNum,
+      student: r => ({ no: noCol >= 0 ? String(r[noCol] ?? '').trim() : '', name: [r[nameCol], surCol >= 0 ? r[surCol] : ''].map(x => String(x ?? '').trim()).filter(Boolean).join(' ') }) };
+  }
+  // Satırları listeye ekler. Aynı ad + aynı numara tekrar sayılıp atlanır; aynı adlı ama farklı numaralı
+  // öğrenciler (ör. iki "AYŞE YILMAZ") ayrı eklenir. Numarası boş kayıtlı öğrenciye numara gelirse numarası doldurulur.
+  function mergeStudents(list, rows, make = (no, name) => ({ id: uid(), no, name })) {
+    let added = 0, dup = 0, bad = 0, filled = 0;
+    for (const r of rows) {
+      const name = up(r.name), no = String(r.no ?? '').trim();
+      if (!name || /^\d+$/.test(name)) { bad++; continue; }
+      const same = list.filter(s => up(s.name) === name);
+      const twin = same.find(s => String(s.no ?? '').trim() === no) || (!no && same[0]);
+      if (twin) { if (r.sid && !twin.sid) twin.sid = r.sid; dup++; continue; }
+      const blank = same.find(s => !String(s.no ?? '').trim());
+      if (blank) { blank.no = no; if (r.sid && !blank.sid) blank.sid = r.sid; filled++; continue; }
+      const s = make(no, name); if (r.sid) s.sid = r.sid;
+      list.push(s); added++;
+    }
+    const msg = `${added} öğrenci eklendi` + (filled ? `, ${filled} numarası tamamlandı` : '') +
+      (dup ? `, ${dup} tekrar atlandı (aynı ad ve numara)` : '') + (bad ? `, ${bad} satır okunamadı` : '');
+    return { added, dup, bad, filled, msg };
+  }
 
   // Sınıf seçme penceresi; seçilen sınıfla (ya da vazgeçilirse null ile) çözülür
   function pickClass({ title = 'Sınıf seçin', manage = 'siniflar.html' } = {}) {
@@ -346,7 +400,7 @@
     wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
   }
 
-  window.OA = { store, esc, toast, onEscape, today, isoLocal, shuffle, topbar, welcome, aboutDialog, toggleTheme, band, fmt, uid, up, initials, hue, eduYear, trDate, classes, pickClass, fillClassSelect, renderPaper, backup, backupDialog };
+  window.OA = { store, esc, toast, onEscape, roundScore, today, isoLocal, freshDate, markDate, shuffle, topbar, welcome, aboutDialog, toggleTheme, band, fmt, uid, up, initials, hue, eduYear, trDate, classes, parseStudentLines, findStudentColumns, mergeStudents, pickClass, fillClassSelect, renderPaper, backup, backupDialog };
 })();
 
 // PWA: çevrimdışı çalışma için service worker kaydı (yalnızca http/https üzerinde)

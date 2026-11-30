@@ -18,6 +18,10 @@ const KEY = 'oa.secici';
 const $ = s => document.querySelector(s);
 const esc = OA.esc;
 let S = { classId: OA.classes.active()?.id || '__manual', manual: '', count: 1, noRepeat: true, sound: true, absent: {}, picked: [], history: [], ...OA.store.get(KEY, {}) };
+// Silinmiş bir sınıf seçili kaldıysa etkin / ilk sınıfa geçilir (yoksa liste boş görünürdü)
+if (S.classId !== '__manual' && !OA.classes.get(S.classId)) S.classId = OA.classes.active()?.id || '__manual';
+// "Gelmedi" işaretleri yalnızca o gün için geçerlidir; ertesi gün herkes yeniden havuzdadır
+if (S.absentDay !== OA.today()) { S.absent = {}; S.absentDay = OA.today(); }
 const save = () => OA.store.set(KEY, S);
 let rolling = false;
 
@@ -83,7 +87,7 @@ function go() {
   }
   if (!p.length) return OA.toast('Seçilecek öğrenci yok');
   const n = Math.min(S.count, p.length);
-  const chosen = [...p].sort(() => Math.random() - .5).slice(0, n);
+  const chosen = OA.shuffle(p).slice(0, n);
   rolling = true; $('#btnGo').disabled = true;
   const box = $('#display');
   let delay = 45, elapsed = 0;
@@ -108,7 +112,8 @@ function go() {
 
 $('#btnGo').onclick = go;
 document.addEventListener('keydown', e => {
-  if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); go(); }
+  // Boşluk: odak bir düğmedeyse de (ör. "Tam ekran" tıklandıktan sonra) seçim yapılır; yazı kutularında yazı yazılır
+  if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); document.activeElement.blur?.(); go(); }
 });
 $('#cls').addEventListener('change', e => {
   if (e.target.value === '__manage') return;

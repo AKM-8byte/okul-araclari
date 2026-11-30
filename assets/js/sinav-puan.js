@@ -77,33 +77,37 @@ function calc() {
   $('#tD').textContent = sum(n, x => x.d); $('#tY').textContent = sum(n, x => x.y);
   $('#tB').textContent = sum(n, x => Math.max(0, x.q - x.d - x.y)); $('#tN').textContent = f2(sum(n, x => x.net));
   const bad = n.some(x => !x.ok);
+  // Hiç doğru / yanlış girilmemişse taban puan (ör. LGS 194,75) gösterilmez, "—" görünür
+  const none = n.every(x => !x.d && !x.y);
+  const show = v => bad || none ? '—' : f2(v);
   let html;
   if (S.tab === 'lgs') {
     const p = score('lgs');
-    html = `<h2 style="justify-content:center">Tahmini LGS puanı</h2><div class="big">${bad ? '—' : f2(p)}</div><div class="rlabel">500 üzerinden</div>
-      <div class="meter"><i style="width:${(p - 100) / 4}%"></i></div>
+    html = `<h2 style="justify-content:center">Tahmini LGS puanı</h2><div class="big">${show(p)}</div><div class="rlabel">500 üzerinden</div>
+      <div class="meter"><i style="width:${none ? 0 : (p - 100) / 4}%"></i></div>
       <div class="rrow"><span>Toplam net</span><b>${f2(sum(n, x => x.net))} / 90</b></div>
       <div class="rrow"><span>Ağırlıklı net</span><b>${f2(sum(n, x => x.net * x.w))} / 270</b></div>`;
   } else {
     const tyt = score('tyt'), tytNet = sum(nets('tyt'), x => x.net), o = obp();
     html = `<h2 style="justify-content:center">${S.tab === 'tyt' ? 'Tahmini TYT puanı' : `Tahmini ${{ say: 'SAY', ea: 'EA', soz: 'SÖZ', dil: 'DİL' }[S.alan]} puanı`}</h2>`;
     if (S.tab === 'tyt') {
-      html += `<div class="big">${bad ? '—' : f2(tyt)}</div><div class="rlabel">Ham puan (500 üzerinden)</div>
-        <div class="meter"><i style="width:${(tyt - 100) / 4}%"></i></div>
+      html += `<div class="big">${show(tyt)}</div><div class="rlabel">Ham puan (500 üzerinden)</div>
+        <div class="meter"><i style="width:${none ? 0 : (tyt - 100) / 4}%"></i></div>
         <div class="rrow"><span>TYT net</span><b>${f2(tytNet)} / 120</b></div>
         <div class="rrow"><span>OBP katkısı</span><b>${o ? '+' + f2(o) : '—'}</b></div>
-        <div class="rrow"><span>Yerleştirme puanı</span><b>${f2(tyt + o)}</b></div>`;
+        <div class="rrow"><span>Yerleştirme puanı</span><b>${show(tyt + o)}</b></div>`;
     } else {
       const ayt = score(ek), yer = 0.4 * tyt + 0.6 * ayt;
-      html += `<div class="big">${bad ? '—' : f2(yer + o)}</div><div class="rlabel">Yerleştirme puanı (OBP dahil)</div>
-        <div class="meter"><i style="width:${(yer - 100) / 4}%"></i></div>
+      html += `<div class="big">${show(yer + o)}</div><div class="rlabel">Yerleştirme puanı (OBP dahil)</div>
+        <div class="meter"><i style="width:${none ? 0 : (yer - 100) / 4}%"></i></div>
         <div class="rrow"><span>AYT net</span><b>${f2(sum(n, x => x.net))} / 80</b></div>
         <div class="rrow"><span>TYT net <small class="muted">(TYT sekmesinden)</small></span><b>${f2(tytNet)}</b></div>
-        <div class="rrow"><span>Ham puan</span><b>${f2(yer)}</b></div>
+        <div class="rrow"><span>Ham puan</span><b>${show(yer)}</b></div>
         <div class="rrow"><span>OBP katkısı</span><b>${o ? '+' + f2(o) : '—'}</b></div>`;
     }
   }
   if (bad) html += '<div class="warnbox" style="color:var(--bad)">⚠️ Bir derste doğru + yanlış, soru sayısından fazla.</div>';
+  else if (none) html += '<div class="warnbox">✏️ Puanı görmek için derslerin doğru ve yanlış sayılarını girin.</div>';
   html += `<div class="warnbox">ℹ️ Bu puan <b>tahminidir</b>. Gerçek puan, o yıl sınava girenlerin ortalama ve standart sapmasına göre hesaplanır; birkaç puan farklı çıkabilir.</div>`;
   $('#result').innerHTML = html;
 }

@@ -24,11 +24,20 @@ let S = OA.store.get(KEY, null) || {
 const save = () => OA.store.set(KEY, S);
 const $ = s => document.querySelector(s);
 const esc = OA.esc;
-const num = v => v === '' || v == null || isNaN(+v) ? null : Math.max(0, Math.min(100, +v));
+// Not: 0–100 arası sayı, ondalık virgül de olur (85,5). Aralık dışı değer sessizce 100'e kırpılmaz, hesaba katılmaz ve kutu kırmızı olur.
+const num = v => { const t = String(v ?? '').trim().replace(',', '.'); if (!t || isNaN(+t)) return null; const x = +t; return x < 0 || x > 100 ? null : x; };
+const badScore = v => { const t = String(v ?? '').trim().replace(',', '.'); return !!t && (isNaN(+t) || +t < 0 || +t > 100); };
+const SCORE = 'type="text" inputmode="decimal" maxlength="5" autocomplete="off"';
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.matches?.('input[inputmode="decimal"]')) return;
+  t.classList.toggle('bad-in', badScore(t.value));
+  if (badScore(t.value)) OA.toast('Not 0 ile 100 arasında olmalı', { ms: 2500 });
+}, true);
 const mean = a => { const v = a.map(num).filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
 
-function ring(score, title, extra = '') {
-  const b = OA.band(score);
+// round: dönem puanı gibi MEB'in tam sayıya yuvarladığı puanlarda derece yuvarlanmış puana göre verilir
+function ring(score, title, extra = '', round = false) {
+  const b = OA.band(round ? OA.roundScore(score) : score);
   const color = !b ? 'var(--line)' : { ok: 'var(--ok)', info: 'var(--info)', warn: 'var(--warn)', bad: 'var(--bad)' }[b.cls];
   return `
     <h2 style="justify-content:center">${title}</h2>
@@ -45,7 +54,7 @@ function renderDers() {
     const el = document.querySelector(`[data-list="${key}"]`);
     el.innerHTML = S.ders[key].map((v, i) => `
       <div class="note"><label>${i + 1}. ${label}</label>
-        <input class="input" type="number" min="0" max="100" inputmode="numeric" value="${esc(v)}" data-k="${key}" data-i="${i}">
+        <input class="input ${badScore(v) ? 'bad-in' : ''}" ${SCORE} value="${esc(v)}" data-k="${key}" data-i="${i}" aria-label="${i + 1}. ${label}">
         <button class="x" data-del="${key}" data-i="${i}" title="Kaldır">✕</button></div>`).join('') +
       (S.ders[key].length < max ? `<button class="add-note" data-addnote="${key}">+ ${label}</button>` : '');
   }
@@ -66,7 +75,7 @@ function calcDers() {
   }
   $('#hedefMsg').innerHTML = msg;
   $('#dersRes').innerHTML = ring(avg, S.dersAd ? esc(S.dersAd) : 'Dönem puanı',
-    `<p class="res-note">${filled.length} not girildi${empty ? `, ${empty} not bekleniyor` : ''}.</p>`);
+    `<p class="res-note">${filled.length} not girildi${empty ? `, ${empty} not bekleniyor` : ''}.${avg != null ? ` Karneye yazılacak dönem puanı: <b>${OA.roundScore(avg)}</b> (yarım ve üstü yukarı yuvarlanır).` : ''}</p>`, true);
 }
 document.querySelector('[data-pane="ders"]').addEventListener('input', e => {
   const t = e.target;
@@ -86,9 +95,12 @@ document.querySelector('[data-pane="ders"]').addEventListener('click', e => {
 // ---------- Dönem / yıl tabloları ----------
 function weighted(rows, scoreOf) {
   let sum = 0, w = 0;
-  for (const r of rows) { const p = scoreOf(r), h = +r.saat; if (p != null && h > 0) { sum += p * h; w += h; } }
-  return w ? { avg: sum / w, hours: w } : { avg: null, hours: 0 };
+  let noHours = 0;
+  for (const r of rows) { const p = scoreOf(r), h = +r.saat; if (p != null && h > 0) { sum += p * h; w += h; } else if (p != null) noHours++; }
+  return w ? { avg: sum / w, hours: w, noHours } : { avg: null, hours: 0, noHours };
 }
+// Puanı girilmiş ama haftalık saati boş ders ağırlıksız kalır; kullanıcı fark etsin diye belirtilir
+const hoursNote = (hours, noHours) => `<p class="res-note">${hours} saatlik ders hesaba katıldı.${noHours ? ` <b style="color:var(--warn)">${noHours} dersin haftalık saati boş olduğu için hesaba katılmadı.</b>` : ''}</p>`;
 function belge(avg, rows, scoreOf) {
   if (avg == null) return '';
   const fails = rows.filter(r => { const p = scoreOf(r); return p != null && p < 50; });
@@ -103,7 +115,7 @@ function renderDonem() {
     return `<tr>
       <td><input class="input" value="${esc(r.ad)}" placeholder="Ders adı" data-f="ad" data-i="${i}"></td>
       <td class="num"><input class="input" type="number" min="0" max="40" value="${esc(r.saat)}" data-f="saat" data-i="${i}"></td>
-      <td class="num"><input class="input" type="number" min="0" max="100" value="${esc(r.puan)}" data-f="puan" data-i="${i}"></td>
+      <td class="num"><input class="input ${badScore(r.puan) ? 'bad-in' : ''}" ${SCORE} value="${esc(r.puan)}" data-f="puan" data-i="${i}" aria-label="Puan"></td>
       <td class="out">${b ? `<span class="chip ${b.cls}">${b.n}</span>` : ''}</td>
       <td><button class="x" data-rm="${i}" title="Sil">✕</button></td></tr>`;
   }).join('');
@@ -111,8 +123,8 @@ function renderDonem() {
 }
 function calcDonem() {
   const sc = r => num(r.puan);
-  const { avg, hours } = weighted(S.donem, sc);
-  $('#donemRes').innerHTML = ring(avg, 'Dönem ortalaması', `<p class="res-note">${hours} saatlik ders hesaba katıldı.</p>${belge(avg, S.donem, sc)}`);
+  const { avg, hours, noHours } = weighted(S.donem, sc);
+  $('#donemRes').innerHTML = ring(avg, 'Dönem ortalaması', `${hoursNote(hours, noHours)}${belge(avg, S.donem, sc)}`);
   // satır rozetlerini güncelle
   document.querySelectorAll('#donemBody tr').forEach((tr, i) => {
     const b = OA.band(num(S.donem[i].puan));
@@ -125,19 +137,19 @@ function renderYil() {
   $('#yilBody').innerHTML = S.yil.map((r, i) => `<tr>
       <td><input class="input" value="${esc(r.ad)}" placeholder="Ders adı" data-f="ad" data-i="${i}"></td>
       <td class="num"><input class="input" type="number" min="0" max="40" value="${esc(r.saat)}" data-f="saat" data-i="${i}"></td>
-      <td class="num"><input class="input" type="number" min="0" max="100" value="${esc(r.d1)}" data-f="d1" data-i="${i}"></td>
-      <td class="num"><input class="input" type="number" min="0" max="100" value="${esc(r.d2)}" data-f="d2" data-i="${i}"></td>
+      <td class="num"><input class="input ${badScore(r.d1) ? 'bad-in' : ''}" ${SCORE} value="${esc(r.d1)}" data-f="d1" data-i="${i}" aria-label="1. dönem"></td>
+      <td class="num"><input class="input ${badScore(r.d2) ? 'bad-in' : ''}" ${SCORE} value="${esc(r.d2)}" data-f="d2" data-i="${i}" aria-label="2. dönem"></td>
       <td class="out"></td>
       <td><button class="x" data-rm="${i}" title="Sil">✕</button></td></tr>`).join('');
   calcYil();
 }
 function calcYil() {
-  const { avg, hours } = weighted(S.yil, yilScore);
+  const { avg, hours, noHours } = weighted(S.yil, yilScore);
   document.querySelectorAll('#yilBody tr').forEach((tr, i) => {
     const s = yilScore(S.yil[i]), b = OA.band(s);
     tr.querySelector('.out').innerHTML = b ? `${OA.fmt(s)} <span class="chip ${b.cls}">${s >= 50 ? 'Geçti' : 'Kaldı'}</span>` : '';
   });
-  $('#yilRes').innerHTML = ring(avg, 'Yıl sonu başarı puanı', `<p class="res-note">${hours} saatlik ders hesaba katıldı.</p>${belge(avg, S.yil, yilScore)}`);
+  $('#yilRes').innerHTML = ring(avg, 'Yıl sonu başarı puanı', `${hoursNote(hours, noHours)}${belge(avg, S.yil, yilScore)}`);
 }
 
 const TABLES = { donem: { render: renderDonem, calc: calcDonem, blank: () => ({ ad: '', saat: '', puan: '' }) },

@@ -18,12 +18,13 @@ const $ = s => document.querySelector(s);
 const esc = OA.esc;
 const COLS = { sira: 'Sıra', sinif: 'Sınıf', no: 'No', imza: 'İmza', izin: 'Veli izni', tel: 'Veli telefonu', aciklama: 'Açıklama' };
 let S = {
-  okul: '', title: 'Etkinlik Katılım Listesi', etkinlik: '', tarih: new Date().toISOString().slice(0, 10), saat: '', yer: '', sorumlu: '', mudur: '',
+  okul: '', title: 'Etkinlik Katılım Listesi', etkinlik: '', tarih: OA.today(), saat: '', yer: '', sorumlu: '', mudur: '',
   classes: OA.classes.active() ? [OA.classes.active().id] : [], manual: '', blank: 0, customs: [], note: '',
   cols: { sira: true, sinif: true, no: true, imza: true, izin: false, tel: false, aciklama: false },
   rowH: 36, sign: true, zebra: false,
   ...OA.store.get(KEY, {})
 };
+OA.freshDate(S);
 // Önceki sürümün tek özel sütunu ve "geniş satır" seçeneği yeni ayarlara çevrilir
 if (S.custom) { S.customs = [...(S.customs || []), S.custom]; delete S.custom; }
 if (S.tall != null) { S.rowH = S.tall ? 40 : 28; delete S.tall; }
@@ -72,7 +73,7 @@ function render() {
 
 $('#form').addEventListener('input', e => {
   const t = e.target;
-  if (t.dataset.k) { S[t.dataset.k] = t.type === 'range' ? +t.value : t.value; if (t.dataset.k === 'rowH') $('#rhVal').textContent = S.rowH + ' px'; }
+  if (t.dataset.k) { S[t.dataset.k] = t.type === 'range' ? +t.value : t.value; OA.markDate(S, t.dataset.k, t.value); if (t.dataset.k === 'rowH') $('#rhVal').textContent = S.rowH + ' px'; }
   else if (t.dataset.cu != null) S.customs[+t.dataset.cu] = t.value;
   else if (t.dataset.cls) S.classes = t.checked ? [...S.classes, t.dataset.cls] : S.classes.filter(x => x !== t.dataset.cls);
   else if (t.dataset.col) S.cols[t.dataset.col] = t.checked;

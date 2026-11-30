@@ -41,14 +41,21 @@ function days() {
   }
   return out;
 }
-// Bir öğrencinin verilen günlerdeki (verilmezse tüm kayıtlardaki) sayıları
+// Görüntülenen ayın eğitim-öğretim yılı (1 Eylül – 31 Ağustos); yıllık toplamlar bu aralıkla sınırlıdır,
+// böylece geçen yılın devamsızlıkları yeni yıla taşınmaz
+function eduRange() {
+  const [y, m] = S.ym.split('-').map(Number), s = m >= 9 ? y : y - 1;
+  return { from: `${s}-09-01`, to: `${s + 1}-08-31`, label: `${s}-${s + 1}` };
+}
+// Bir öğrencinin verilen günlerdeki (verilmezse bu eğitim yılındaki) sayıları
 function tally(sid, onlyDays) {
-  const r = rec(), t = { y: 0, i: 0, g: 0 };
-  const dates = onlyDays ? onlyDays.map(d => d.iso) : Object.keys(r);
+  const r = rec(), t = { y: 0, i: 0, g: 0 }, E = eduRange();
+  const dates = onlyDays ? onlyDays.map(d => d.iso) : Object.keys(r).filter(d => d >= E.from && d <= E.to);
   for (const dt of dates) { if (S.holidays[dt]) continue; const m = r[dt]?.[sid]; if (t[m] != null) t[m]++; }
   return t;
 }
-const level = (n, lim) => n >= lim ? 'bad' : n >= lim - 2 ? 'warn' : '';
+// MEB: sınırı "aşan" öğrenci devamsızlıktan kalır; sınıra eşit olan henüz aşmamıştır (uyarı rengiyle gösterilir)
+const level = (n, lim) => n > lim ? 'bad' : n >= lim - 2 ? 'warn' : '';
 
 function render() {
   if (!OA.classes.list().length) S.classId = '';
@@ -68,16 +75,16 @@ function render() {
   const studs = [...c.students].sort((a, b) => (+a.no || 1e9) - (+b.no || 1e9));
   let html = `<table class="yk"><thead><tr><th class="nm">Öğrenci</th>${D.map((d, i) => `
     <th data-day="${d.iso}" class="${d.iso === TODAY ? 'today' : ''} ${S.holidays[d.iso] ? 'hol' : ''}" title="${S.holidays[d.iso] ? 'Tatil — kaldırmak için tıklayın' : 'Tatil yapmak için tıklayın'}"><b>${d.day}</b>${WD[d.wd]}</th>`).join('')}
-    <th title="Bu ay özürsüz">Yok</th><th title="Bu ay özürlü">İzin</th><th title="Bu ay geç">Geç</th><th title="Tüm kayıtlar: özürsüz / toplam">Toplam</th></tr></thead><tbody>`;
+    <th title="Bu ay özürsüz">Yok</th><th title="Bu ay özürlü">İzin</th><th title="Bu ay geç">Geç</th><th title="${eduRange().label} eğitim yılı: özürsüz / toplam (özürlü + özürsüz) gün">Yıl top.</th></tr></thead><tbody>`;
   for (const s of studs) {
     const mt = tally(s.id, D), at = tally(s.id);
     const tot = at.y + at.i, lv = level(at.y, S.limitY) || level(tot, S.limitT);
-    html += `<tr><td class="nm"><small>${esc(s.no)}</small>${esc(s.name)}</td>${D.map((d, i) => {
+    html += `<tr><td class="nm" title="${esc(s.no)} ${esc(s.name)}"><small>${esc(s.no)}</small>${esc(s.name)}</td>${D.map((d, i) => {
       const mk = r[d.iso]?.[s.id] || '', hol = S.holidays[d.iso];
       return `<td class="c ${d.iso === TODAY ? 'today' : ''} ${hol ? 'hol' : ''} ${i && d.wd === 1 ? 'wk' : ''}" data-d="${d.iso}" data-s="${s.id}"><span class="m-${mk}">${hol ? '' : SYM[mk] || ''}</span></td>`;
     }).join('')}
     <td class="t">${mt.y || ''}</td><td class="t">${mt.i || ''}</td><td class="t">${mt.g || ''}</td>
-    <td class="t ${lv}" title="Özürsüz ${at.y} gün, toplam ${tot} gün">${at.y} / ${tot}</td></tr>`;
+    <td class="t ${lv}" title="${eduRange().label}: özürsüz ${at.y} gün (sınır ${S.limitY}), toplam ${tot} gün (sınır ${S.limitT})${lv === 'bad' ? ' — sınırı aştı' : lv ? ' — sınıra yakın' : ''}">${at.y} / ${tot}</td></tr>`;
   }
   html += `</tbody><tfoot><tr><td class="nm">Gelmeyen</td>${D.map(d => {
     const n = S.holidays[d.iso] ? '' : studs.filter(s => ['y', 'i'].includes(r[d.iso]?.[s.id])).length;
@@ -153,13 +160,20 @@ function sheetRows(blank) {
   return { D, studs, cell: (d, s) => S.holidays[d.iso] ? '' : blank ? '' : SYM[r[d.iso]?.[s.id]] || '' };
 }
 $('#btnExport').onclick = () => {
-  if (typeof XLSX === 'undefined') return OA.toast('Excel aracı yüklenemedi, internet bağlantınızı kontrol edin');
+  if (typeof XLSX === 'undefined') return OA.toast('Excel aracı yüklenemedi; sayfayı yenileyip tekrar deneyin');
   if (!cls()?.students.length) return OA.toast('Önce sınıf seçin');
   const { D, studs, cell } = sheetRows(false);
-  const aoa = [['No', 'Ad Soyad', ...D.map(d => `${d.day} ${WD[d.wd]}${S.holidays[d.iso] ? ' (tatil)' : ''}`), 'Yok', 'İzinli', 'Geç']];
-  for (const s of studs) { const t = tally(s.id, D); aoa.push([s.no, s.name, ...D.map(d => cell(d, s)), t.y, t.i, t.g]); }
+  const E = eduRange();
+  const aoa = [['No', 'Ad Soyad', ...D.map(d => `${d.day} ${WD[d.wd]}${S.holidays[d.iso] ? ' (tatil)' : ''}`), 'Ay: Yok', 'Ay: İzinli', 'Ay: Geç',
+    `${E.label}: Özürsüz`, `${E.label}: Toplam`, 'Durum']];
+  for (const s of studs) {
+    const t = tally(s.id, D), at = tally(s.id), tot = at.y + at.i;
+    const lv = at.y > S.limitY || tot > S.limitT ? 'Sınırı aştı' : level(at.y, S.limitY) || level(tot, S.limitT) ? 'Sınıra yakın' : '';
+    aoa.push([s.no, s.name, ...D.map(d => cell(d, s)), t.y, t.i, t.g, at.y, tot, lv]);
+  }
+  aoa.push([], ['', `✓ var · ✗ özürsüz · İ izinli (özürlü) · G geç. Sınırlar: özürsüz ${S.limitY}, toplam ${S.limitT} gün.`]);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [{ wch: 6 }, { wch: 24 }, ...D.map(() => ({ wch: 6 })), { wch: 5 }, { wch: 6 }, { wch: 5 }];
+  ws['!cols'] = [{ wch: 6 }, { wch: 24 }, ...D.map(() => ({ wch: 6 })), { wch: 8 }, { wch: 9 }, { wch: 7 }, { wch: 16 }, { wch: 15 }, { wch: 13 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Yoklama');
   XLSX.writeFile(wb, `yoklama-${cls().name.replace(/[\\/:*?"<>|\s]+/g, '-')}-${S.ym}.xlsx`);
 };

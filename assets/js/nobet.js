@@ -76,13 +76,14 @@ function distribute() {
   const slots = [];
   for (let d = 0; d < S.days; d++) for (const p of S.places) for (let i = 0; i < p.n; i++) slots.push([d, p.id, i]);
   // Günleri karıştırmak aynı öğretmenin hep pazartesiye düşmesini engeller
-  const dayOrder = [...Array(S.days).keys()].sort(() => Math.random() - .5);
+  const dayOrder = OA.shuffle([...Array(S.days).keys()]);
   slots.sort((a, b) => dayOrder.indexOf(a[0]) - dayOrder.indexOf(b[0]));
   let empty = 0;
   for (const [d, pid, i] of slots) {
     const usedToday = new Set(Object.entries(plan).filter(([k]) => +k.split('|')[0] === d).map(([, v]) => v));
-    const cand = active.filter(t => !t.off?.includes(d) && !usedToday.has(t.id))
-      .sort((a, b) => (c[a.id] || 0) - (c[b.id] || 0) || (placeCount[a.id + pid] || 0) - (placeCount[b.id + pid] || 0) || Math.random() - .5);
+    // Önce karıştırılır, sonra kararlı sıralama: eşitlikte sıra rastgele kalır (karşılaştırmada Math.random tutarsız sonuç verir)
+    const cand = OA.shuffle(active.filter(t => !t.off?.includes(d) && !usedToday.has(t.id)))
+      .sort((a, b) => (c[a.id] || 0) - (c[b.id] || 0) || (placeCount[a.id + pid] || 0) - (placeCount[b.id + pid] || 0));
     const t = cand[0];
     if (!t) { empty++; continue; }
     plan[slotKey(d, pid, i)] = t.id;

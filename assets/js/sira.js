@@ -39,24 +39,24 @@ const parseKey = key => { const [g, r, s] = key.split('-').map(Number); return {
 // ---------- Excel okuma ----------
 const truthy = v => /^(e|evet|x|1|var|true|✓|✔|\+|konuşkan|ayrı|yes)/i.test(String(v ?? '').trim());
 
-const HEAD = /^\s*(ad[ıi]?)(\s|$)|soyad|isim|öğrenci|ogrenci|^\s*name/i;
-
 function importRows(rows) {
   rows = rows.filter(r => r.some(c => String(c).trim() !== ''));
   if (!rows.length) return toast('Dosyada veri bulunamadı');
-  let hi = rows.slice(0, 5).findIndex(r => r.some(c => HEAD.test(c)));
-  let col = { name: 0, sur: -1, talk: 1, front: -1, sep: -1 };
-  let data = rows;
-  if (hi >= 0) {
-    const h = rows[hi].map(c => String(c).toLocaleLowerCase('tr'));
-    const find = re => h.findIndex(c => re.test(c));
-    col.talk = find(/konu[sş]|ayr[ıi] ?otur/);
-    col.front = find(/ön|on sıra|göz|ilk sıra/);
-    col.sep = h.findIndex((c, i) => /ayr/.test(c) && i !== col.talk);
-    col.sur = find(/^soyad/);
-    col.name = h.findIndex((c, i) => HEAD.test(c) && i !== col.sur && i !== col.sep && i !== col.talk);
-    data = rows.slice(hi + 1);
+  // Ad / soyad / numara sütunları ortak kuralla bulunur (e-Okul "Sıra No | Öğrenci No | Adı | Soyadı" dahil)
+  const sc = OA.findStudentColumns(rows);
+  if (sc.nameCol < 0) return toast('Ad sütunu bulunamadı. İlk satırda "Adı Soyadı" ya da "Adı" ve "Soyadı" başlıkları olmalı.', { ms: 6000 });
+  const col = { name: sc.nameCol, sur: sc.surCol, talk: sc.hi < 0 && sc.nameCol === 0 ? 1 : -1, front: -1, sep: -1 };
+  const data = sc.data;
+  if (sc.hi >= 0) {
+    const h = sc.head;
+    const free = i => i !== col.name && i !== col.sur && i !== sc.noCol;
+    const find = re => h.findIndex((c, i) => free(i) && re.test(c));
+    col.talk = find(/konu[sş]kan|ayr[ıi] ?otur/);
+    // "ön" yalnızca ayrı bir sözcük olarak aranır ("Dönem" gibi başlıklar ön sıra sanılmasın)
+    col.front = find(/(^|[\s(/])ön(\s|$)|ön sıra|on sıra|ilk sıra|gözlük|^göz/);
+    col.sep = h.findIndex((c, i) => free(i) && /ayr/.test(c) && i !== col.talk);
   }
+  if (S.students.length && !confirm(`Mevcut ${S.students.length} öğrencilik liste, yerleşim, kilitler ve ayrı oturma eşleri dosyadakiyle değiştirilsin mi?`)) return;
   const students = [], sepRaw = [];
   for (const r of data) {
     let name = up(r[col.name]);
@@ -81,7 +81,7 @@ function importRows(rows) {
 }
 
 function readFile(f) {
-  if (typeof XLSX === 'undefined') return toast('Excel okuyucu yüklenemedi, internet bağlantınızı kontrol edin');
+  if (typeof XLSX === 'undefined') return toast('Excel okuyucu yüklenemedi; sayfayı yenileyip tekrar deneyin');
   const rd = new FileReader();
   rd.onload = e => {
     try {
@@ -160,7 +160,7 @@ function autoPlace() {
   const m = freeSeats.length;
   for (let restart = 0; restart < 6; restart++) {
     const slot = new Array(m).fill(-1);
-    const order = freeSeats.map((_, i) => i).sort(() => Math.random() - 0.5);
+    const order = OA.shuffle(freeSeats.map((_, i) => i));
     freeStu.forEach((u, i) => { if (i < m) { slot[order[i]] = u; pos[u] = freeSeats[order[i]]; } else pos[u] = null; });
     let cost = total();
     const iters = 40000;
@@ -327,17 +327,34 @@ function bindDrop(el, key) {
   el.addEventListener('drop', e => {
     e.preventDefault(); el.classList.remove('over');
     let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
-    if (d.from) {
-      if (d.from === key) return;
-      const a = S.assign[d.from], b = S.assign[key];
-      if (b != null) S.assign[d.from] = b; else delete S.assign[d.from];
-      S.assign[key] = a;
-    } else if (d.student) {
-      for (const kk in S.assign) if (S.assign[kk] === d.student) delete S.assign[kk];
-      S.assign[key] = d.student;
-    }
-    save(); renderRoom(); renderList();
+    moveTo(d, key);
   });
+}
+
+// Bir öğrenciyi (koltuktan ya da listeden) koltuğa taşır. Hedef doluysa iki öğrenci yer değiştirir;
+// kilit öğrenciyle birlikte gider (kilit koltuğa değil öğrenciye aittir).
+function moveTo(d, key) {
+  if (S.disabled[key]) return;
+  const from = d.from ?? Object.keys(S.assign).find(kk => S.assign[kk] === d.student);
+  if (from === key) return;
+  const a = d.from ? S.assign[d.from] : d.student, b = S.assign[key];
+  const lockA = from != null && !!S.locked[from], lockB = !!S.locked[key];
+  delete S.locked[key]; if (from != null) delete S.locked[from];
+  S.assign[key] = a; if (lockA) S.locked[key] = true;
+  if (from != null) {
+    if (b != null) { S.assign[from] = b; if (lockB) S.locked[from] = true; } else delete S.assign[from];
+  } else if (b != null) toast(`${byId()[b]?.name || 'Önceki öğrenci'} yerleşmemiş öğrenciler listesine alındı`);
+  pick = null;
+  save(); renderRoom(); renderList();
+}
+
+// Dokunmatik ekran (ve fare) için: öğrenciye dokun, sonra gideceği koltuğa dokun
+let pick = null;
+function showPick() {
+  document.querySelectorAll('.picked').forEach(el => el.classList.remove('picked'));
+  if (!pick) return;
+  const el = pick.from ? document.querySelector(`.seat[data-key="${pick.from}"] .card`) : document.querySelector(`.stu[data-id="${pick.student}"]`);
+  el?.classList.add('picked');
 }
 
 // ---------- Olaylar ----------
@@ -347,7 +364,8 @@ $('#room').addEventListener('click', e => {
   if (act === 'lock') { S.locked[key] ? delete S.locked[key] : (S.locked[key] = true); }
   else if (act === 'talk') { const st = byId()[S.assign[key]]; if (st) st.talk = !st.talk; }
   else if (act === 'out') { delete S.assign[key]; delete S.locked[key]; }
-  else if (e.target.closest('.card')) return;
+  else if (pick && !S.disabled[key]) return moveTo(pick, key);
+  else if (e.target.closest('.card')) { pick = { from: key }; showPick(); toast('Şimdi gideceği koltuğa dokunun (Esc: vazgeç)'); return; }
   else if (S.disabled[key]) delete S.disabled[key];
   else if (!S.assign[key]) S.disabled[key] = true;
   else return;
@@ -357,6 +375,7 @@ $('#room').addEventListener('click', e => {
 $('#list').addEventListener('click', e => {
   const row = e.target.closest('.stu'); if (!row) return;
   const st = S.students.find(s => s.id === row.dataset.id), act = e.target.dataset.act;
+  if (!act) { pick = pick?.student === st.id ? null : { student: st.id }; showPick(); if (pick) toast('Şimdi oturacağı koltuğa dokunun (Esc: vazgeç)'); return; }
   if (act === 'talk') st.talk = !st.talk;
   else if (act === 'front') st.front = !st.front;
   else if (act === 'del') {
@@ -400,10 +419,16 @@ $('#pairs').addEventListener('click', e => {
 
 for (const [id, prop, max] of [['#lg', 'groups', 6], ['#lr', 'rows', 15], ['#lp', 'per', 4]])
   $(id).addEventListener('change', e => {
+    const prev = S.layout[prop];
     S.layout[prop] = Math.max(1, Math.min(max, +e.target.value || 1));
-    for (const kk in S.assign) if (!inLayout(kk)) delete S.assign[kk];
+    const out = Object.keys(S.assign).filter(kk => !inLayout(kk));
+    if (out.length && !confirm(`Bu değişiklikle ${out.length} öğrencinin oturduğu sıra kalkıyor; bu öğrenciler yerleşmemiş listesine alınacak. Devam edilsin mi?`)) {
+      S.layout[prop] = prev; e.target.value = prev; return;
+    }
+    for (const kk of out) { delete S.assign[kk]; delete S.locked[kk]; }
     save(); renderAll();
   });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && pick) { pick = null; showPick(); } });
 
 $('#viewSeg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -459,7 +484,7 @@ window.addEventListener('beforeprint', fitPrint);
 $('#btnPrint').onclick = () => { fitPrint(); window.print(); };
 
 $('#btnExport').onclick = () => {
-  if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi, internet bağlantınızı kontrol edin');
+  if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi; sayfayı yenileyip tekrar deneyin');
   const { groups, rows, per } = S.layout, map = byId();
   const width = groups * per + groups - 1;
   const aoa = [['TAHTA'], []];
@@ -478,12 +503,12 @@ $('#btnExport').onclick = () => {
   ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: width - 1 } }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Oturma Planı');
-  XLSX.writeFile(wb, `oturma-plani-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  XLSX.writeFile(wb, `oturma-plani-${OA.today()}.xlsx`);
 };
 
 $('#tpl').onclick = e => {
   e.preventDefault();
-  if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi, internet bağlantınızı kontrol edin');
+  if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi; sayfayı yenileyip tekrar deneyin');
   const names = ['CARALLAH', 'EYMEN MEMİŞ', 'M. ALİ', 'ELİF DURMUŞ', 'EYLÜL', 'EYMEN ARAS', 'İKRA', 'MUSTAFA', 'SÜMEYYE', 'BİRGÜL NUR', 'BERKAY BOĞA'];
   const aoa = [['Ad Soyad', 'Ayrı Oturmalı', 'Ön Sıra', 'Ayrı Tut']];
   names.forEach((n, i) => aoa.push([n, i % 4 === 1 ? 'Evet' : '', i === 3 ? 'Evet' : '', i === 0 ? 'MUSTAFA' : '']));

@@ -17,8 +17,7 @@ OA.topbar({
 const KEY = 'oa.notCizelgesi';
 const $ = s => document.querySelector(s);
 const esc = OA.esc, toast = OA.toast;
-let n = 0;
-const uid = () => Date.now().toString(36) + (n++);
+const uid = OA.uid;
 const TYPES = {
   sinav: { label: 'Yazılı Sınav', short: 'Sınav', group: 'Yazılı Sınavlar', max: 6 },
   perf: { label: 'Performans', short: 'Performans', group: 'Performans', max: 6 },
@@ -36,18 +35,49 @@ const DEF_P = {
   orient: 'portrait', fontSize: 'm', density: 'normal', font: 'modern', decimals: 2, emptyMark: '—'
 };
 
-let S = OA.store.get(KEY, null) || { sinif: '', ders: '', ogretmen: '', donem: '1. Dönem', sort: '', mode: 'edit', cols: defCols(), students: [] };
-// Önceki sürümün kayıtlarını yeni biçime çevir
-for (const c of S.cols) if (!c.type) c.type = /perf/i.test(c.name) ? 'perf' : /proje/i.test(c.name) ? 'proje' : 'sinav';
-for (const s of S.students) if (s.no == null) s.no = '';
-S.P = { ...DEF_P, ...S.P, cols: { ...DEF_P.cols, ...S.P?.cols } };
-S.mode = S.mode || 'edit'; S.donem = S.donem || '1. Dönem';
-const save = () => OA.store.set(KEY, S);
+// Birden çok çizelge (sınıf + ders + dönem) tutulur: { active, sheets: [...] }. Eski tek çizelgeli kayıt ilk çizelge olur.
+const newSheet = (base = {}) => ({ id: OA.uid(), sinif: '', ders: '', ogretmen: '', donem: '1. Dönem', sort: '', mode: 'edit', classId: '',
+  cols: defCols(), students: [], ...base, P: { ...DEF_P, ...base.P, cols: { ...DEF_P.cols, ...base.P?.cols } } });
+const prep = sh => {
+  sh.id = sh.id || OA.uid();
+  sh.cols = sh.cols || defCols(); sh.students = sh.students || [];
+  // Önceki sürümün kayıtlarını yeni biçime çevir
+  for (const c of sh.cols) if (!c.type) c.type = /perf/i.test(c.name) ? 'perf' : /proje/i.test(c.name) ? 'proje' : 'sinav';
+  for (const s of sh.students) { if (s.no == null) s.no = ''; s.g = s.g || {}; }
+  sh.P = { ...DEF_P, ...sh.P, cols: { ...DEF_P.cols, ...sh.P?.cols } };
+  sh.mode = sh.mode || 'edit'; sh.donem = sh.donem || '1. Dönem';
+  return sh;
+};
+const raw = OA.store.get(KEY, null);
+const DB = raw?.sheets ? raw : { active: null, sheets: raw ? [raw] : [] };
+if (!DB.sheets.length) DB.sheets.push(newSheet());
+DB.sheets.forEach(prep);
+let S = DB.sheets.find(s => s.id === DB.active) || DB.sheets[0];
+DB.active = S.id;
+const save = () => OA.store.set(KEY, DB);
 
 const up = s => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr');
-const num = v => v === '' || v == null || isNaN(+v) ? null : Math.max(0, Math.min(100, +v));
+// Not hücresi: 0–100 arası sayı (85,5 de olur), G = sınava girmedi (0 sayılır), R = raporlu / mazeretli (ortalamaya katılmaz)
+const parseG = v => {
+  const t = String(v ?? '').trim().replace(',', '.').toLocaleUpperCase('tr');
+  if (!t) return { k: 'empty' };
+  if (t === 'G') return { k: 'G', v: 0 };
+  if (t === 'R' || t === 'M') return { k: 'R' };
+  const x = +t;
+  return isNaN(x) || x < 0 || x > 100 ? { k: 'bad' } : { k: 'num', v: x };
+};
+const num = v => parseG(v).v ?? null;
+const missingOf = st => S.cols.filter(c => parseG(st.g[c.id]).k === 'empty').length;
 const avgOf = st => { const v = S.cols.map(c => num(st.g[c.id])).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-const cellCls = v => { const x = num(v); return x == null ? '' : x < 50 ? 'b1' : x < 60 ? 'b2' : x >= 85 ? 'b5' : ''; };
+const cellCls = v => {
+  const p = parseG(v);
+  if (p.k === 'bad') return 'bad-in';
+  if (p.k === 'G') return 'b1 mark';
+  if (p.k === 'R') return 'mark-r';
+  return p.k !== 'num' ? '' : p.v < 50 ? 'b1' : p.v < 60 ? 'b2' : p.v >= 85 ? 'b5' : '';
+};
+// Yazdırma / Excel'de hücre: G ve R harf olarak kalır
+const showG = (v, fmt) => { const p = parseG(v); return p.k === 'G' ? 'G' : p.k === 'R' ? 'R' : fmt(p.k === 'num' ? p.v : null); };
 const initials = name => { const w = name.split(' ').filter(Boolean); return (w[0]?.[0] || '?') + (w.length > 1 ? w[w.length - 1][0] : ''); };
 const hue = name => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 const colAvg = c => { const v = S.students.map(s => num(s.g[c.id])).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
@@ -104,7 +134,7 @@ function renderGrid() {
         <td><input class="noin" value="${esc(st.no)}" data-no="${st.id}" aria-label="Okul numarası"></td>
         <td style="text-align:left"><div class="who"><span class="av" style="--h:${hue(st.name)}">${esc(initials(st.name))}</span>
           <input class="nmin" value="${esc(st.name)}" data-name="${st.id}" aria-label="Öğrenci adı"></div></td>
-        ${S.cols.map((c, ci) => `<td><input class="cell ${cellCls(st.g[c.id])}" type="number" min="0" max="100" inputmode="numeric" value="${esc(st.g[c.id] ?? '')}" data-sid="${st.id}" data-cid="${c.id}" data-ci="${ci}" data-ri="${i}"></td>`).join('')}
+        ${S.cols.map((c, ci) => `<td><input class="cell ${cellCls(st.g[c.id])}" type="text" inputmode="decimal" maxlength="5" autocomplete="off" value="${esc(st.g[c.id] ?? '')}" data-sid="${esc(st.id)}" data-cid="${esc(c.id)}" data-ci="${ci}" data-ri="${i}" aria-label="${esc(st.name)} – ${esc(c.name)}"></td>`).join('')}
         <td class="avgc"></td><td class="dur"></td>
         <td><button class="x" data-del="${st.id}" title="Öğrenciyi sil">✕</button></td>
       </tr>`).join('')}
@@ -116,10 +146,11 @@ function renderGrid() {
 // Odak kaybolmasın diye not girerken tabloyu baştan çizmek yerine sadece hesaplanan alanları günceller
 function updateDerived() {
   document.querySelectorAll('#grid tbody tr[data-id]').forEach(tr => {
-    const st = S.students.find(s => s.id === tr.dataset.id), a = avgOf(st), b = OA.band(a);
+    const st = S.students.find(s => s.id === tr.dataset.id), a = avgOf(st), b = OA.band(OA.roundScore(a));
     tr.querySelector('.avgc').innerHTML = a == null ? '<span class="muted">—</span>'
-      : `<div class="avgbox">${OA.fmt(a)}<span class="bar"><i style="width:${a}%;background:${bandColor(b)}"></i></span></div>`;
-    tr.querySelector('.dur').innerHTML = b ? `<span class="chip ${b.cls}">${b.n} · ${b.label}</span>` : '';
+      : `<div class="avgbox" title="Dönem puanı (MEB, tam sayıya yuvarlanmış): ${OA.roundScore(a)}">${OA.fmt(a)}<span class="bar"><i style="width:${a}%;background:${bandColor(b)}"></i></span></div>`;
+    const miss = missingOf(st);
+    tr.querySelector('.dur').innerHTML = b ? `<span class="chip ${miss ? '' : b.cls}" title="${miss ? `${miss} not eksik; puan kesin değil` : ''}">${b.n} · ${b.label}${miss ? ` <small>(${miss} eksik)</small>` : ''}</span>` : '';
   });
   for (const c of S.cols) { const td = document.querySelector(`[data-favg="${c.id}"]`); if (td) td.textContent = OA.fmt(colAvg(c)); }
   const all = S.students.map(avgOf).filter(x => x != null);
@@ -133,8 +164,8 @@ function summary() {
   return {
     avgs, cls: avgs.length ? avgs.reduce((a, b) => a + b, 0) / avgs.length : null,
     max: avgs.length ? Math.max(...avgs) : null, min: avgs.length ? Math.min(...avgs) : null,
-    pass: avgs.filter(x => x >= 50).length,
-    bands: [1, 2, 3, 4, 5].map(k => avgs.filter(x => OA.band(x).n === k).length)
+    pass: avgs.filter(x => OA.roundScore(x) >= 50).length,
+    bands: [1, 2, 3, 4, 5].map(k => avgs.filter(x => OA.band(OA.roundScore(x)).n === k).length)
   };
 }
 function renderStats() {
@@ -166,8 +197,9 @@ $('#counters').addEventListener('click', e => {
 $('#grid').addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.cid) {
-    S.students.find(s => s.id === t.dataset.sid).g[t.dataset.cid] = t.value;
+    S.students.find(s => s.id === t.dataset.sid).g[t.dataset.cid] = t.value.trim();
     t.className = 'cell ' + cellCls(t.value);
+    if (parseG(t.value).k === 'bad') toast('Not 0–100 arasında olmalı. Sınava girmedi: G, raporlu / mazeretli: R yazın.', { ms: 4000 });
     save(); updateDerived();
   } else if (t.dataset.col) { S.cols.find(c => c.id === t.dataset.col).name = t.value; save(); }
   else if (t.dataset.name) { S.students.find(s => s.id === t.dataset.name).name = t.value; save(); }
@@ -183,9 +215,10 @@ $('#grid').addEventListener('change', e => {
 $('#grid').addEventListener('keydown', e => {
   const t = e.target; if (!t.dataset.cid) return;
   const ri = +t.dataset.ri, ci = +t.dataset.ci;
-  const go = (r, c) => { const el = document.querySelector(`.cell[data-ri="${r}"][data-ci="${c}"]`); if (el) { e.preventDefault(); el.focus(); el.select(); } };
-  if (e.key === 'Enter' || e.key === 'ArrowDown') go(ri + 1, ci);
-  else if (e.key === 'ArrowUp') go(ri - 1, ci);
+  const go = (r, c) => { const el = document.querySelector(`.cell[data-ri="${r}"][data-ci="${c}"]`); if (el) { el.focus(); el.select(); } };
+  // Tablonun kenarında da varsayılan davranış engellenir (aksi hâlde ok tuşu notu değiştirebilir)
+  if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); go(ri + 1, ci); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); go(ri - 1, ci); }
 });
 $('#grid').addEventListener('click', e => {
   const b = e.target.closest('[data-del]'); if (!b) return;
@@ -195,21 +228,18 @@ $('#grid').addEventListener('click', e => {
 });
 
 $('#sort').onchange = e => { S.sort = e.target.value; save(); renderEdit(); };
-document.querySelectorAll('[data-s]').forEach(el => el.addEventListener('input', () => { S[el.dataset.s] = el.value; save(); renderSheet(); }));
+document.querySelectorAll('[data-s]').forEach(el => el.addEventListener('input', () => { S[el.dataset.s] = el.value; save(); renderSheet(); renderSheetBar(); }));
 
+// Aynı ad + aynı numara atlanır; aynı adlı farklı numaralı öğrenciler eklenir (bkz. OA.mergeStudents)
 function addStudents(list) {
-  const have = new Set(S.students.map(s => s.name));
-  let added = 0;
-  for (const { no = '', name: raw } of list) {
-    const name = up(raw);
-    if (name && !/^\d+$/.test(name) && !have.has(name)) { S.students.push({ id: uid(), no: String(no).trim(), name, g: {} }); have.add(name); added++; }
-  }
+  const res = OA.mergeStudents(S.students, list, (no, name) => ({ id: uid(), no, name, g: {} }));
   save(); renderEdit();
-  return added;
+  return res;
 }
 function addOne() {
   const v = $('#newName').value; if (!v.trim()) return;
-  addStudents([{ no: $('#newNo').value, name: v }]);
+  const res = addStudents([{ no: $('#newNo').value, name: v }]);
+  if (res.dup) return toast('Bu ad ve numarayla kayıtlı bir öğrenci zaten var. Aynı adlı başka bir öğrenciyse numarasını yazın.', { ms: 5000 });
   $('#newName').value = ''; $('#newNo').value = '';
   $('#newNo').focus();
 }
@@ -221,8 +251,74 @@ $('#btnCls').onclick = async () => {
   const c = await OA.pickClass({ title: 'Hangi sınıfın öğrencileri eklensin?' });
   if (!c) return;
   if (!S.sinif) { S.sinif = c.name; document.querySelector('[data-s="sinif"]').value = c.name; }
-  toast(`${addStudents(c.students.map(s => ({ no: s.no, name: s.name })))} öğrenci eklendi`);
+  // Çizelge sınıfa bağlanır: Sınıflarım'da yapılan ad / numara değişiklikleri "Güncelle" ile buraya alınabilir
+  if (!S.classId || !S.students.length) S.classId = c.id;
+  toast(addStudents(c.students.map(s => ({ no: s.no, name: s.name, sid: s.id }))).msg, { ms: 5000 });
+  renderSheetBar();
 };
+
+// ---------- Sınıflarım ile eşitleme ----------
+function classDiff() {
+  const c = S.classId && OA.classes.get(S.classId);
+  if (!c) return null;
+  const bySid = new Map(S.students.filter(s => s.sid).map(s => [s.sid, s]));
+  const changed = c.students.filter(cs => { const s = bySid.get(cs.id); return s && (s.name !== cs.name || s.no !== cs.no); });
+  const added = c.students.filter(cs => !bySid.has(cs.id));
+  const ids = new Set(c.students.map(cs => cs.id));
+  const gone = S.students.filter(s => s.sid && !ids.has(s.sid));
+  return { c, changed, added, gone, n: changed.length + added.length + gone.length };
+}
+function syncClass() {
+  const d = classDiff(); if (!d) return;
+  if (!d.n) return toast('Çizelge Sınıflarım ile aynı ✔');
+  for (const cs of d.changed) Object.assign(S.students.find(s => s.sid === cs.id), { name: cs.name, no: cs.no });
+  const res = OA.mergeStudents(S.students, d.added.map(cs => ({ no: cs.no, name: cs.name, sid: cs.id })), (no, name) => ({ id: uid(), no, name, g: {} }));
+  let removed = 0;
+  if (d.gone.length && confirm(`${d.gone.map(s => s.name).join(', ')}\n\nBu öğrenciler artık "${d.c.name}" sınıfında yok. Çizelgeden (notlarıyla birlikte) silinsinler mi?`)) {
+    S.students = S.students.filter(s => !d.gone.includes(s)); removed = d.gone.length;
+  }
+  save(); renderEdit(); renderSheetBar();
+  toast(`${d.changed.length} öğrenci güncellendi, ${res.msg}${removed ? `, ${removed} silindi` : ''}`, { ms: 5000 });
+}
+
+// ---------- Çizelgeler (sınıf / ders / dönem) ----------
+const sheetLabel = sh => [sh.sinif || 'Sınıf yok', sh.ders || 'Ders yok', sh.donem].join(' · ') + ` (${sh.students.length})`;
+function renderSheetBar() {
+  $('#sheetSel').innerHTML = DB.sheets.map(sh => `<option value="${esc(sh.id)}" ${sh === S ? 'selected' : ''}>${esc(sheetLabel(sh))}</option>`).join('');
+  $('#btnSheetDel').disabled = DB.sheets.length < 2;
+  const d = classDiff();
+  $('#btnSync').hidden = !d;
+  if (d) {
+    $('#btnSync').textContent = d.n ? `🔄 Sınıflarım'da ${d.n} değişiklik: güncelle` : '🔄 Sınıflarım ile eşit';
+    $('#btnSync').classList.toggle('primary', !!d.n);
+  }
+}
+function openSheet(sh) {
+  S = sh; DB.active = sh.id; save();
+  document.querySelectorAll('[data-s]').forEach(el => { el.value = S[el.dataset.s] ?? ''; });
+  renderSheetBar(); renderEdit(); renderMode();
+}
+$('#sheetSel').onchange = e => openSheet(DB.sheets.find(s => s.id === e.target.value));
+$('#btnSheetNew').onclick = () => {
+  const sh = prep(newSheet({ ogretmen: S.ogretmen, P: { ...S.P, title: '', note: '' } }));
+  DB.sheets.push(sh); openSheet(sh);
+  toast('Yeni çizelge açıldı. Sınıf, ders ve dönemi yazıp öğrencileri ekleyin.', { ms: 4000 });
+};
+$('#btnSheetCopy').onclick = () => {
+  if (!S.students.length) return toast('Bu çizelgede öğrenci yok');
+  const next = { '1. Dönem': '2. Dönem', '2. Dönem': 'Yıl Sonu' }[S.donem] || S.donem;
+  const cols = S.cols.map(c => ({ ...c, id: uid() }));
+  const sh = prep(newSheet({ sinif: S.sinif, ders: S.ders, ogretmen: S.ogretmen, donem: next, classId: S.classId, sort: S.sort, cols,
+    students: S.students.map(s => ({ id: uid(), no: s.no, name: s.name, sid: s.sid, g: {} })), P: { ...S.P } }));
+  DB.sheets.push(sh); openSheet(sh);
+  toast(`Öğrenciler ve sütunlar yeni çizelgeye (${next}) taşındı; notlar boş. Önceki çizelge yerinde duruyor.`, { ms: 5000 });
+};
+$('#btnSheetDel').onclick = () => {
+  if (DB.sheets.length < 2) return;
+  if (!confirm(`"${sheetLabel(S)}" çizelgesi tüm notlarıyla silinsin mi? Bu işlem geri alınamaz.`)) return;
+  DB.sheets = DB.sheets.filter(s => s !== S); openSheet(DB.sheets[0]);
+};
+$('#btnSync').onclick = syncClass;
 
 $('#btnPaste').onclick = () => {
   const wrap = document.createElement('div');
@@ -238,14 +334,8 @@ $('#btnPaste').onclick = () => {
   const ta = wrap.querySelector('textarea'); ta.focus();
   wrap.querySelector('[data-no]').onclick = () => wrap.remove();
   wrap.querySelector('[data-ok]').onclick = () => {
-    const rows = ta.value.split(/\r?\n/).map(l => {
-      const parts = l.split('\t').map(x => x.trim()).filter(Boolean);
-      if (parts.length > 1 && /^\d+$/.test(parts[0])) return { no: parts[0], name: parts[1] };
-      const m = l.trim().match(/^(\d+)[.)\s-]+(.+)$/);
-      return m ? { no: m[1], name: m[2] } : { name: parts[0] || '' };
-    });
-    const c = addStudents(rows);
-    wrap.remove(); toast(`${c} öğrenci eklendi`);
+    const res = addStudents(OA.parseStudentLines(ta.value));
+    wrap.remove(); toast(res.msg, { ms: 5000 });
   };
 };
 
@@ -253,61 +343,69 @@ $('#btnPaste').onclick = () => {
 $('#btnXls').onclick = () => $('#file').click();
 $('#file').onchange = e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  if (typeof XLSX === 'undefined') return toast('Excel okuyucu yüklenemedi, internet bağlantınızı kontrol edin');
+  if (typeof XLSX === 'undefined') return toast('Excel okuyucu yüklenemedi; sayfayı yenileyip tekrar deneyin');
   const rd = new FileReader();
   rd.onload = ev => {
     try {
       const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' }).filter(r => r.some(c => String(c).trim()));
       if (!rows.length) return toast('Dosyada veri yok');
-      const isNum = v => v !== '' && !isNaN(+v);
-      const hasHead = rows[0].some(c => String(c).trim() && !isNum(c));
-      const head = (hasHead ? rows[0] : []).map(h => String(h || '').trim());
-      const data = hasHead ? rows.slice(1) : rows;
+      const col = OA.findStudentColumns(rows);
+      if (col.nameCol < 0) return toast('Ad sütunu bulunamadı. İlk satırda "Adı Soyadı" ya da "Adı" ve "Soyadı" başlıkları olmalı.', { ms: 6000 });
+      const head = rows[col.hi]?.map(h => String(h ?? '').trim()) || [];
+      // Not olmayan hesaplanmış sütunlar (kendi Excel çıktımızdaki "Ortalama", "Puan" gibi) ve sıra / numara sütunları atlanır
+      const SKIP = /^(sıra|sira|#|s\.?\s?no|no|numara|okul no|öğrenci no|ortalama|ort\.?|puan|sonuç|sonuc|durum|toplam|ağırlıklı.*|karne.*)$/i;
+      const gradeOk = v => { const p = parseG(v); return p.k === 'num' || p.k === 'G' || p.k === 'R'; };
+      // Öğrenci olmayan satırlar ("Sınıf ortalaması" gibi) atlanır
+      const data = col.data.filter(r => { const nm = col.student(r).name; return nm && !/ortalama|toplam|^genel$/i.test(nm); });
       const width = Math.max(...rows.map(r => r.length));
-      let nameCol = -1;
-      for (let c = 0; c < width && nameCol < 0; c++) if (data.filter(r => String(r[c]).trim() && !isNum(r[c])).length > data.length / 2) nameCol = c;
-      if (nameCol < 0) return toast('Ad sütunu bulunamadı');
-      const noCol = head.findIndex(h => /^(no|numara|okul no|öğrenci no|ogrenci no)$/i.test(h));
       const gradeCols = [];
       for (let c = 0; c < width; c++) {
-        if (c === nameCol || c === noCol || /^(sıra|#|s\.?no)$/i.test(head[c] || '')) continue;
-        const vals = data.map(r => r[c]).filter(v => String(v).trim());
-        if (vals.length && vals.every(isNum) && vals.every(v => +v >= 0 && +v <= 100)) gradeCols.push(c);
+        if (c === col.nameCol || c === col.surCol || c === col.noCol || SKIP.test(head[c] || '')) continue;
+        const vals = data.map(r => r[c]).filter(v => String(v ?? '').trim());
+        if (vals.length && vals.every(gradeOk)) gradeCols.push(c);
       }
-      if (S.students.length && !confirm('Mevcut çizelge dosyadaki verilerle değiştirilsin mi?')) return;
+      if (S.students.length && !confirm('Bu çizelgedeki öğrenciler ve notlar dosyadakilerle değiştirilsin mi?\n\nDeğiştirmek istemiyorsanız Vazgeç deyip "+ Yeni çizelge" açın, sonra yükleyin.')) return;
       S.cols = gradeCols.length
         ? gradeCols.map(c => ({ id: uid(), type: /perf/i.test(head[c] || '') ? 'perf' : /proje/i.test(head[c] || '') ? 'proje' : 'sinav', name: head[c] || '' }))
         : defCols();
-      S.students = data.filter(r => up(r[nameCol])).map(r => ({
-        id: uid(), no: noCol >= 0 ? String(r[noCol]).trim() : '', name: up(r[nameCol]),
-        g: Object.fromEntries(gradeCols.map((c, i) => [S.cols[i].id, String(r[c]).trim()]))
-      }));
-      normalizeCols(); save(); renderEdit(); toast(`${S.students.length} öğrenci, ${gradeCols.length} not sütunu yüklendi`);
+      S.students = [];
+      const res = OA.mergeStudents(S.students, data.map(r => ({ ...col.student(r), r })), (no, name) => ({ id: uid(), no, name, g: {} }));
+      // Notları satırla eşle (mergeStudents sırayı korur; atlanan tekrar satırlarının notu alınmaz)
+      let k = 0;
+      for (const r of data) {
+        const st = S.students[k]; if (!st || st.name !== up(col.student(r).name)) continue;
+        st.g = Object.fromEntries(gradeCols.map((c, i) => [S.cols[i].id, String(r[c] ?? '').trim()])); k++;
+      }
+      S.classId = '';
+      normalizeCols(); save(); renderEdit(); renderSheetBar();
+      toast(`${res.msg}; ${gradeCols.length} not sütunu yüklendi`, { ms: 5000 });
     } catch (err) { console.error(err); toast('Dosya okunamadı: ' + err.message); }
   };
   rd.readAsArrayBuffer(f);
 };
 
 $('#btnExport').onclick = () => {
-  if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi, internet bağlantınızı kontrol edin');
+  if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi; sayfayı yenileyip tekrar deneyin');
   if (!S.students.length) return toast('Önce öğrenci ekleyin');
   const aoa = [['Sıra', 'No', 'Ad Soyad', ...S.cols.map(c => c.name), 'Ortalama', 'Puan']];
   ordered().forEach((st, i) => {
-    const a = avgOf(st), b = OA.band(a);
-    aoa.push([i + 1, st.no, st.name, ...S.cols.map(c => num(st.g[c.id]) ?? ''), a == null ? '' : +a.toFixed(2), b ? `${b.n} - ${b.label}` : '']);
+    const a = avgOf(st), b = OA.band(OA.roundScore(a));
+    aoa.push([i + 1, st.no, st.name, ...S.cols.map(c => { const p = parseG(st.g[c.id]); return p.k === 'num' ? p.v : p.k === 'G' || p.k === 'R' ? p.k : ''; }),
+      a == null ? '' : +a.toFixed(2), b ? `${b.n} - ${b.label}${missingOf(st) ? ' (eksik not)' : ''}` : '']);
   });
   aoa.push([], ['', '', 'Sınıf ortalaması', ...S.cols.map(c => { const v = colAvg(c); return v == null ? '' : +v.toFixed(2); })]);
+  aoa.push(['', '', 'G: sınava girmedi (0 sayılır) · R: raporlu / mazeretli (ortalamaya katılmaz)']);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [{ wch: 5 }, { wch: 8 }, { wch: 26 }, ...S.cols.map(() => ({ wch: 13 })), { wch: 10 }, { wch: 12 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Notlar');
-  const name = [S.sinif, S.ders].filter(Boolean).join('-').replace(/[\\/:*?"<>|\s]+/g, '-') || 'not-cizelgesi';
+  const name = [S.sinif, S.ders, S.donem].filter(Boolean).join('-').replace(/[\\/:*?"<>|\s.]+/g, '-') || 'not-cizelgesi';
   XLSX.writeFile(wb, `${name}.xlsx`);
 };
 $('#btnReset').onclick = () => {
-  if (!confirm('Tüm öğrenciler ve notlar silinsin mi? Bu işlem geri alınamaz.')) return;
-  S.students = []; S.cols = defCols(); normalizeCols(); save(); renderEdit();
+  if (!confirm('Bu çizelgedeki tüm öğrenciler ve notlar silinsin mi? Bu işlem geri alınamaz.')) return;
+  S.students = []; S.cols = defCols(); S.classId = ''; normalizeCols(); save(); renderEdit(); renderSheetBar();
 };
 
 // ---------- Yazdırma tasarımı ----------
@@ -371,13 +469,13 @@ function sheetHTML() {
   const tail = [C.avg && 'Ortalama', C.puan && 'Puan', C.durum && 'Durum'].filter(Boolean);
   const failCls = v => num(v) != null && num(v) < 50 ? 'fail' : '';
   const rows = ordered().map((st, i) => {
-    const a = avgOf(st), b = OA.band(a);
+    const a = avgOf(st), b = OA.band(OA.roundScore(a));
     return `<tr>
       ${C.ix ? `<td>${i + 1}</td>` : ''}${C.no ? `<td>${esc(st.no)}</td>` : ''}<td class="name">${esc(st.name)}</td>
-      ${cols.map(c => `<td class="${failCls(st.g[c.id])}">${pfmt(num(st.g[c.id]))}</td>`).join('')}
-      ${C.avg ? `<td class="avg ${a != null && a < 50 ? 'fail' : ''}">${pfmt(a)}</td>` : ''}
+      ${cols.map(c => `<td class="${failCls(st.g[c.id])}">${showG(st.g[c.id], pfmt)}</td>`).join('')}
+      ${C.avg ? `<td class="avg ${a != null && OA.roundScore(a) < 50 ? 'fail' : ''}">${pfmt(a)}</td>` : ''}
       ${C.puan ? `<td>${b ? `${b.n} (${b.label})` : P.emptyMark}</td>` : ''}
-      ${C.durum ? `<td>${a == null ? P.emptyMark : a >= 50 ? 'Geçti' : 'Kaldı'}</td>` : ''}
+      ${C.durum ? `<td>${a == null ? P.emptyMark : missingOf(st) ? 'Eksik not' : OA.roundScore(a) >= 50 ? 'Geçti' : 'Kaldı'}</td>` : ''}
     </tr>`;
   }).join('');
   const allAvg = summary().cls;
@@ -460,4 +558,4 @@ $('#modeSeg').addEventListener('click', e => { const b = e.target.closest('butto
 $('#btnPrint').onclick = () => { renderSheet(); window.print(); };
 
 document.querySelectorAll('[data-s]').forEach(el => { el.value = S[el.dataset.s] ?? ''; });
-renderEdit(); renderMode();
+renderSheetBar(); renderEdit(); renderMode();
