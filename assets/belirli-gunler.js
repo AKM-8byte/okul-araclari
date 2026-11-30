@@ -61,8 +61,37 @@
     const l = new Date(y, m, 0); return add(l, -((l.getDay() - wd + 7) % 7));
   }
   // Varsayılan açılış: Eylül'ün 2. pazartesi; kapanış: Haziran'ın son cuması (MEB takviminden kontrol edilmeli)
-  const schoolStart = Y => iso(nthWeekday(Y, 9, 1, 2));
-  const schoolEnd = Y => iso(nthWeekday(Y + 1, 6, 5, -1));
+  // MEB'in açıkladığı yıllar için gerçek tarihler kullanılır; diğer yıllarda tahmin edilir
+  const KNOWN = {
+    2026: { start: '2026-09-14', end: '2027-06-25', breaks: [
+      { name: '1. Dönem Ara Tatili', start: '2026-11-16', end: '2026-11-20' },
+      { name: 'Yarıyıl Tatili', start: '2027-01-25', end: '2027-02-05' },
+      { name: '2. Dönem Ara Tatili', start: '2027-03-08', end: '2027-03-12' }] }
+  };
+  const schoolStart = Y => KNOWN[Y]?.start || iso(nthWeekday(Y, 9, 1, 2));
+  const schoolEnd = Y => KNOWN[Y]?.end || iso(nthWeekday(Y + 1, 6, 5, -1));
+
+  // Resmî tatiller (okullar kapalı): sabit günler + Ramazan (1-3 Şevval) ve Kurban (10-13 Zilhicce) bayramları.
+  // Dinî bayramlar tarayıcının Hicrî takvimiyle (Ümmü'l-Kura) hesaplanır; Diyanet takviminden bir gün sapabilir.
+  function hijriDays(from, to, month, d1, d2) {
+    const out = [], f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric' });
+    for (let d = new Date(from + 'T00:00'); iso(d) <= to; d = add(d, 1)) {
+      const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, +x.value]));
+      if (p.month === month && p.day >= d1 && p.day <= d2) out.push(iso(d));
+    }
+    return out;
+  }
+  function holidays(Y) {
+    const from = `${Y}-09-01`, to = `${Y + 1}-08-31`, out = [];
+    const fixed = [[Y, 10, 29, 'Cumhuriyet Bayramı'], [Y + 1, 1, 1, 'Yılbaşı'], [Y + 1, 4, 23, 'Ulusal Egemenlik ve Çocuk Bayramı'],
+      [Y + 1, 5, 1, 'Emek ve Dayanışma Günü'], [Y + 1, 5, 19, "Atatürk'ü Anma, Gençlik ve Spor Bayramı"], [Y + 1, 7, 15, 'Demokrasi ve Millî Birlik Günü']];
+    for (const [y, m, d, ad] of fixed) out.push({ date: iso(new Date(y, m - 1, d)), ad });
+    try {
+      for (const d of hijriDays(from, to, 10, 1, 3)) out.push({ date: d, ad: 'Ramazan Bayramı' });
+      for (const d of hijriDays(from, to, 12, 10, 13)) out.push({ date: d, ad: 'Kurban Bayramı' });
+    } catch {}
+    return out.sort((a, b) => a.date < b.date ? -1 : 1);
+  }
 
   function range(item, Y, start) {
     const r = item.r;
@@ -96,5 +125,5 @@
   }
 
   window.OA = window.OA || {};
-  window.OA.ozelGunler = { LIST, CATS, MONTHS, compute, dateText, schoolStart, schoolEnd, iso, monday, add };
+  window.OA.ozelGunler = { LIST, CATS, MONTHS, compute, dateText, schoolStart, schoolEnd, holidays, KNOWN, iso, monday, add };
 })();
