@@ -34,11 +34,14 @@
   .stu-tbl input{font:inherit;font-weight:800;border:1.5px solid transparent;background:transparent;color:var(--text);border-radius:8px;padding:5px 6px;width:100%}
   .stu-tbl input:focus{outline:none;border-color:var(--brand);background:var(--surface)}
   .stu-tbl td.no input{width:80px;color:var(--muted)}
+  .stu-tbl td.g{width:130px}
+  .add-row{margin-bottom:10px;flex-wrap:nowrap;max-width:700px}
   .av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:11px;background:hsl(var(--h) 65% 52%)}
   .twrap{max-height:60vh;overflow:auto;border:1.5px solid var(--line-2);border-radius:14px}
   .empty{text-align:center;color:var(--muted);font-weight:700;padding:40px 16px}
   .empty .big{font-size:44px}
   @media (max-width:860px){.layout{grid-template-columns:1fr}}
+  @media (max-width:560px){.add-row{flex-wrap:wrap}.add-row #newName{flex:1 1 calc(100% - 94px)}.stu-tbl .av,.stu-tbl .ix{display:none}.stu-tbl td.no input{width:52px}.stu-tbl td.g{width:auto}.stu-tbl .gpick button{padding:5px 9px;font-size:0}.stu-tbl .gpick button::before{content:attr(data-g);font-size:13px}}
 </style>
 </head>
 <body>

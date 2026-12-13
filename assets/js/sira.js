@@ -8,6 +8,7 @@ OA.topbar({
       { icon: '📋', title: 'Öğrenci listesini yükleyin', text: 'Excel dosyanızı sol taraftaki alana sürükleyin ya da isimleri tek tek yazıp ekleyin. Hazır şablonu da indirebilirsiniz.' },
       { icon: '🏫', title: 'Sınıf düzenini girin', text: 'Üstten grup (sıra sütunu), sıra sayısını ve bir sırada kaç kişi oturduğunu ayarlayın. Kullanılmayan boş koltuğa tıklayarak kapatabilirsiniz.' },
       { icon: '🔹', title: 'Kuralları belirleyin', text: 'Birbirinden ayrı oturması iyi olan (🔹) ve ön sırada oturması gereken (👓) öğrencileri işaretleyin; yan yana oturmaması gereken ikilileri ekleyin.' },
+      { icon: '🧑‍🤝‍🧑', title: 'Kız / erkek düzenini seçin', text: 'Öğrencilerin kız/erkek bilgisini listeden işaretleyin (Sınıflarım\'dan yüklerseniz hazır gelir), sonra üstteki "Aynı cinsiyet", "Farklı cinsiyet" ya da "Karışık" düğmesine basın. Sınıf hemen yeniden yerleşir, kilitli öğrenciler yerinde kalır.' },
       { icon: '🙈', title: 'Sınıfa yansıtırken gizleyin', text: '"İşaretleri gizle" düğmesine bir kez basınca tüm işaretler ve uyarılar ekrandan ve çıktıdan kalkar; tekrar basınca geri gelir.' },
       { icon: '✨', title: '"Otomatik Yerleştir"e basın', text: 'Araç kurallara uyarak yerleştirir. Sonra isimleri sürükleyerek yer değiştirebilir, 🔒 ile bir öğrencinin yerini sabitleyebilirsiniz.' },
       { icon: '🏫', title: 'Basit ya da Gelişmiş görünüm', text: 'Basit görünüm sade bir tablo gösterir. Gelişmiş görünüm sınıfı tahta, öğretmen masası, pencere ve kapıyla birlikte çizer; öğretmen masasını tahtanın soluna ya da sağına alabilirsiniz.' },
@@ -28,6 +29,13 @@ let S = OA.store.get(KEY, null) || {
 };
 S.view = S.view || 'simple';
 S.tdesk = S.tdesk || 'right';
+S.gmode = S.gmode || ''; // 'ayri' aynı cinsiyet yan yana | 'karma' farklı cinsiyet yan yana | '' karışık (kural yok)
+// Kız/erkek bilgisi boş öğrenciler Sınıflarım'dan tamamlanır; aynı ad sınıflarda farklı bilgiyle geçiyorsa dokunulmaz
+{
+  const g = {};
+  for (const s of OA.classes.list().flatMap(c => c.students)) if (s.cins) g[up(s.name)] = (g[up(s.name)] ?? s.cins) === s.cins ? s.cins : '';
+  for (const s of S.students) if (!s.cins) s.cins = g[s.name] || '';
+}
 
 function save() { OA.store.set(KEY, S); }
 let uidN = 0;
@@ -45,11 +53,11 @@ function importRows(rows) {
   // Ad / soyad / numara sütunları ortak kuralla bulunur (e-Okul "Sıra No | Öğrenci No | Adı | Soyadı" dahil)
   const sc = OA.findStudentColumns(rows);
   if (sc.nameCol < 0) return toast('Ad sütunu bulunamadı. İlk satırda "Adı Soyadı" ya da "Adı" ve "Soyadı" başlıkları olmalı.', { ms: 6000 });
-  const col = { name: sc.nameCol, sur: sc.surCol, talk: sc.hi < 0 && sc.nameCol === 0 ? 1 : -1, front: -1, sep: -1 };
+  const col = { name: sc.nameCol, sur: sc.surCol, talk: sc.hi < 0 && sc.nameCol === 0 && sc.cinsCol !== 1 ? 1 : -1, front: -1, sep: -1 };
   const data = sc.data;
   if (sc.hi >= 0) {
     const h = sc.head;
-    const free = i => i !== col.name && i !== col.sur && i !== sc.noCol;
+    const free = i => i !== col.name && i !== col.sur && i !== sc.noCol && i !== sc.cinsCol;
     const find = re => h.findIndex((c, i) => free(i) && re.test(c));
     col.talk = find(/konu[sş]kan|ayr[ıi] ?otur/);
     // "ön" yalnızca ayrı bir sözcük olarak aranır ("Dönem" gibi başlıklar ön sıra sanılmasın)
@@ -62,7 +70,7 @@ function importRows(rows) {
     let name = up(r[col.name]);
     if (col.sur >= 0 && r[col.sur]) name = up(name + ' ' + r[col.sur]);
     if (!name || /^\d+$/.test(name)) continue;
-    const st = { id: uid(), name, talk: col.talk >= 0 && truthy(r[col.talk]), front: col.front >= 0 && truthy(r[col.front]) };
+    const st = { id: uid(), name, cins: sc.student(r).cins, talk: col.talk >= 0 && truthy(r[col.talk]), front: col.front >= 0 && truthy(r[col.front]) };
     students.push(st);
     if (col.sep >= 0 && r[col.sep]) sepRaw.push([st.id, String(r[col.sep])]);
   }
@@ -148,10 +156,16 @@ function autoPlace() {
   const adj = Array.from({ length: n }, () => []);
   for (const [a, b, w] of conflictPairs()) { adj[ix[a]].push([ix[b], w]); adj[ix[b]].push([ix[a], w]); }
   const front = S.students.map(s => s.front);
+  // Aynı cinsiyet: her kız-erkek çifti ceza. Farklı cinsiyet: her kız-erkek çifti ödül, her aynı cinsiyet
+  // çifti daha küçük ceza; sayılar eşit değilse artanlar boş koltuk varsa tek, yoksa birlikte oturur.
+  const cins = S.students.map(s => s.cins);
+  const [wDiff, wSame] = S.gmode === 'karma' ? [-GENDER_W, GENDER_W / 2] : S.gmode === 'ayri' ? [GENDER_W, 0] : [0, 0];
+  const mates = cins.map((c, u) => c ? cins.map((o, v) => [v, !o || v === u ? 0 : o === c ? wSame : wDiff]).filter(([, w]) => w) : []);
   const contrib = u => {
     const p = pos[u]; if (!p) return 0;
     let c = 0.4 * p.r + (front[u] ? 18 * p.r : 0);
     for (const [v, w] of adj[u]) if (pos[v]) c += w * pen(p, pos[v]);
+    for (const [v, w] of mates[u]) if (pos[v] && sideBySide(p, pos[v])) c += w;
     return c;
   };
   const total = () => { let c = 0; for (let u = 0; u < n; u++) c += contrib(u); return c; };
@@ -187,7 +201,23 @@ function autoPlace() {
   S.assign = assign;
   save(); renderAll();
   const c = analyze().length;
-  toast(c ? `Yerleştirildi — ${c} yakınlık kaçınılmaz kaldı` : 'Yerleştirildi — kurallara uyuldu ✔');
+  const gs = genderStats(), g = genderNote(gs);
+  toast((c ? `Yerleştirildi — ${c} yakınlık kaçınılmaz kaldı` : g && !g.ok ? 'Yerleştirildi' : 'Yerleştirildi — kurallara uyuldu ✔') + (g && !g.ok ? `. ${g.text}` : ''), { ms: g && !g.ok ? 6000 : 2600 });
+}
+
+// Aynı sırada hemen yan yana oturan iki kişi; kız/erkek kuralı yalnız bunlara bakar
+const sideBySide = (a, b) => a.g === b.g && a.r === b.r && Math.abs(a.s - b.s) === 1;
+const GENDER_W = 35; // "ayrı oturmalı" ve "yan yana oturmasın" cezalarından düşük: önce onlara uyulur
+
+// Yan yana oturan çiftlerden kaçı karma, kaçı aynı cinsiyet (bilgisi olmayanlar sayılmaz)
+function genderStats() {
+  const map = byId(); let mixed = 0, same = 0;
+  for (const p of seatList()) {
+    const a = map[S.assign[p.key]], b = map[S.assign[k(p.g, p.r, p.s + 1)]];
+    if (!a?.cins || !b?.cins || p.s + 1 >= S.layout.per || S.disabled[k(p.g, p.r, p.s + 1)]) continue;
+    a.cins === b.cins ? same++ : mixed++;
+  }
+  return { mixed, same, unknown: S.students.filter(s => !s.cins).length };
 }
 
 function analyze() {
@@ -205,10 +235,28 @@ function analyze() {
   return out;
 }
 
+// Seçili kız/erkek kuralının sonucu; kural kapalıysa null
+function genderNote({ mixed, same, unknown }) {
+  if (!S.gmode) return null;
+  if (S.layout.per < 2) return { ok: false, text: 'Tek kişilik sıralarda kız/erkek kuralı uygulanmaz' };
+  if (S.students.length && unknown === S.students.length) return { ok: false, text: 'Kız/erkek kuralı için önce listede öğrencilerin K/E bilgisini işaretleyin' };
+  const parts = S.gmode === 'karma' ? [`${mixed} kız-erkek çift`, same && `${same} çift aynı cinsiyet`]
+    : [`${same} çift aynı cinsiyet`, mixed && `${mixed} kız-erkek çift`];
+  if (unknown) parts.push(`${unknown} öğrencinin bilgisi eksik`);
+  return { ok: !(S.gmode === 'karma' ? same : mixed) && !unknown, text: 'Yan yana: ' + parts.filter(Boolean).join(', ') };
+}
+
 // ---------- Çizim ----------
+const nextG = { '': 'K', K: 'E', E: '' };
+const gLabel = g => g || 'K/E';
+const gTitle = g => `${OA.GENDER[g] || 'Kız/erkek belirtilmemiş'} (değiştirmek için tıklayın)`;
+const gBadge = st => st.cins ? `<span class="gd ${st.cins}" title="${OA.GENDER[st.cins]}">${st.cins}</span>` : '';
 function renderAll() { renderLayoutInputs(); renderView(); renderList(); renderPairs(); renderRoom(); }
 
-function renderLayoutInputs() { $('#lg').value = S.layout.groups; $('#lr').value = S.layout.rows; $('#lp').value = S.layout.per; }
+function renderLayoutInputs() { $('#lg').value = S.layout.groups; $('#lr').value = S.layout.rows; $('#lp').value = S.layout.per; renderGmode(); }
+function renderGmode() {
+  document.querySelectorAll('#gmode button').forEach(b => { const on = b.dataset.gm === S.gmode; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
 
 function renderView() {
   const adv = S.view === 'adv';
@@ -228,9 +276,9 @@ function seatCard(st, key, bad) {
                 (st.front ? '<span class="ic" title="Ön sıra">👓</span>' : '') +
                 (S.locked[key] ? '<span class="ic" title="Kilitli">🔒</span>' : '');
   const body = S.view === 'adv'
-    ? `<span class="av" style="--h:${hue(st.name)}">${esc(initials(st.name))}<span class="badges">${icons}</span></span>
+    ? `<span class="av" style="--h:${hue(st.name)}">${esc(initials(st.name))}<span class="badges">${icons}</span>${gBadge(st)}</span>
        <span class="n" title="${esc(st.name)}">${esc(st.name)}</span>`
-    : `<span class="n" title="${esc(st.name)}">${esc(st.name)}</span>${icons}`;
+    : `<span class="n" title="${esc(st.name)}">${esc(st.name)}</span>${gBadge(st)}${icons}`;
   return `
     <div class="${cls}" draggable="true">${body}</div>
     <div class="acts">
@@ -283,6 +331,7 @@ function renderStatus(issues) {
   const placed = new Set(Object.entries(S.assign).filter(([key]) => inLayout(key) && !S.disabled[key]).map(([, v]) => v));
   const seats = seatList().length;
   const un = S.students.filter(s => !placed.has(s.id)).length;
+  const sum = OA.genderSummary(S.students), g = placed.size ? genderNote(genderStats()) : null;
   $('#status').innerHTML = `
     <div class="stats">
       <div class="stat"><b>${S.students.length}</b><span>Öğrenci</span></div>
@@ -290,7 +339,9 @@ function renderStatus(issues) {
       <div class="stat"><b>${un}</b><span>Yerleşmemiş</span></div>
       <div class="stat st-talk"><b>${S.students.filter(s => s.talk).length}</b><span>Ayrı oturmalı</span></div>
     </div>
-    ${placed.size && !issues.length ? '<div class="okline">✔ Ayrı oturması gerekenler birbirinden uzak</div>' : ''}`;
+    ${placed.size && !issues.length ? '<div class="okline">✔ Ayrı oturması gerekenler birbirinden uzak</div>' : ''}
+    ${sum ? `<div class="gline">${sum}</div>` : ''}
+    ${g ? `<div class="gline ${g.ok ? 'ok' : 'warn'}">${g.ok ? '✔ ' : ''}${g.text}</div>` : ''}`;
   $('#warn').innerHTML = issues.map(i =>
     `<li>${esc(map[i.a].name)} ↔ ${esc(map[i.b].name)} ${i.same ? 'aynı sırada' : 'yakın oturuyor'}${i.type === 'pair' ? ' (ayrı tutulmalı)' : ''}</li>`).join('');
 }
@@ -304,6 +355,7 @@ function renderList() {
     <div class="stu" data-id="${s.id}">
       <span class="dot ${placed.has(s.id) ? 'on' : ''}" title="${placed.has(s.id) ? 'Yerleşti' : 'Yerleşmedi'}"></span>
       <span class="nm" draggable="true">${esc(s.name)}</span>
+      <button type="button" class="tog g" data-act="cins" data-g="${s.cins || ''}" title="${gTitle(s.cins)}" aria-label="${esc(s.name)}: ${gTitle(s.cins)}">${gLabel(s.cins)}</button>
       <span class="tog t ${s.talk ? 'on' : ''}" data-act="talk" title="Ayrı oturmalı">🔹</span>
       <span class="tog f ${s.front ? 'on' : ''}" data-act="front" title="Ön sırada oturmalı">👓</span>
       <button class="x" data-act="del" title="Sil">✕</button>
@@ -377,6 +429,7 @@ $('#list').addEventListener('click', e => {
   const st = S.students.find(s => s.id === row.dataset.id), act = e.target.dataset.act;
   if (!act) { pick = pick?.student === st.id ? null : { student: st.id }; showPick(); if (pick) toast('Şimdi oturacağı koltuğa dokunun (Esc: vazgeç)'); return; }
   if (act === 'talk') st.talk = !st.talk;
+  else if (act === 'cins') st.cins = nextG[st.cins || ''];
   else if (act === 'front') st.front = !st.front;
   else if (act === 'del') {
     if (!confirm(`${st.name} silinsin mi?`)) return;
@@ -398,9 +451,23 @@ $('#list').addEventListener('drop', e => {
 });
 
 $('#search').addEventListener('input', renderList);
+function setNewG(g) { const b = $('#newG'); b.dataset.g = g; b.textContent = gLabel(g); b.title = gTitle(g); b.setAttribute('aria-label', 'Yeni öğrenci: ' + gTitle(g)); }
+setNewG('');
+$('#newG').onclick = () => setNewG(nextG[$('#newG').dataset.g]);
+// Düğmeye basınca sınıf hemen yeniden yerleşir; elle yapılmış düzen kaybolmasın diye "Geri al" sunulur
+$('#gmode').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const prev = { gmode: S.gmode, assign: { ...S.assign }, locked: { ...S.locked } };
+  S.gmode = b.dataset.gm; save(); renderGmode(); renderRoom();
+  if (!S.students.length) return;
+  if (S.gmode && !S.students.some(s => s.cins)) return toast(genderNote(genderStats()).text, { ms: 6000 });
+  autoPlace();
+  if (Object.keys(prev.assign).length) toast($('.toast').textContent, { ms: 8000, action: { label: 'Geri al', run: () => { Object.assign(S, prev); save(); renderAll(); } } });
+};
 function addStudent() {
   const name = up($('#newName').value); if (!name) return;
-  S.students.push({ id: uid(), name, talk: false, front: false });
+  S.students.push({ id: uid(), name, cins: $('#newG').dataset.g, talk: false, front: false });
+  setNewG('');
   $('#newName').value = ''; fitLayout(); save(); renderAll();
 }
 $('#btnAdd').onclick = addStudent;
@@ -439,9 +506,9 @@ $('#btnFromCls').onclick = async () => {
   const c = await OA.pickClass({ title: 'Hangi sınıf yüklensin?' });
   if (!c) return;
   if (!c.students.length) return toast('Bu sınıfta öğrenci yok');
-  if (S.students.length && !confirm('Mevcut liste seçilen sınıfla değiştirilsin mi? (Ayrı oturmalı / ön sıra işaretleri aynı isimlerde korunur)')) return;
+  if (S.students.length && !confirm('Mevcut liste seçilen sınıfla değiştirilsin mi? (Kız/erkek, ayrı oturmalı ve ön sıra işaretleri aynı isimlerde korunur)')) return;
   const old = Object.fromEntries(S.students.map(s => [s.name, s]));
-  S.students = c.students.map(s => ({ id: uid(), name: s.name, talk: !!old[s.name]?.talk, front: !!old[s.name]?.front }));
+  S.students = c.students.map(s => ({ id: uid(), name: s.name, cins: s.cins || old[s.name]?.cins || '', talk: !!old[s.name]?.talk, front: !!old[s.name]?.front }));
   S.pairs = []; S.assign = {}; S.locked = {};
   fitLayout(); save(); renderAll();
   toast(`${c.name}: ${S.students.length} öğrenci yüklendi`);
@@ -450,7 +517,7 @@ $('#btnToCls').onclick = () => {
   if (!S.students.length) return toast('Kaydedilecek öğrenci yok');
   const name = prompt('Sınıfın adı ne olsun? (ör. 9-A)', '');
   if (!name?.trim()) return;
-  OA.classes.create(name.trim(), S.students.map(s => ({ name: s.name })));
+  OA.classes.create(name.trim(), S.students.map(s => ({ name: s.name, cins: s.cins })));
   toast(`"${name.trim()}" Sınıflarım'a kaydedildi`);
 };
 
@@ -496,8 +563,8 @@ $('#btnExport').onclick = () => {
     }
     aoa.push(row);
   }
-  if (!S.hideMarks) aoa.push([], ['Ad Soyad', 'Ayrı Oturmalı', 'Ön Sıra']);
-  if (!S.hideMarks) for (const s of S.students) aoa.push([s.name, s.talk ? 'Evet' : '', s.front ? 'Evet' : '']);
+  if (!S.hideMarks) aoa.push([], ['Ad Soyad', 'Cinsiyet', 'Ayrı Oturmalı', 'Ön Sıra']);
+  if (!S.hideMarks) for (const s of S.students) aoa.push([s.name, OA.GENDER[s.cins] || '', s.talk ? 'Evet' : '', s.front ? 'Evet' : '']);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = Array.from({ length: width }, (_, i) => ({ wch: (i + 1) % (per + 1) === 0 ? 4 : 20 }));
   ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: width - 1 } }];
@@ -510,10 +577,11 @@ $('#tpl').onclick = e => {
   e.preventDefault();
   if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi; sayfayı yenileyip tekrar deneyin');
   const names = ['CARALLAH', 'EYMEN MEMİŞ', 'M. ALİ', 'ELİF DURMUŞ', 'EYLÜL', 'EYMEN ARAS', 'İKRA', 'MUSTAFA', 'SÜMEYYE', 'BİRGÜL NUR', 'BERKAY BOĞA'];
-  const aoa = [['Ad Soyad', 'Ayrı Oturmalı', 'Ön Sıra', 'Ayrı Tut']];
-  names.forEach((n, i) => aoa.push([n, i % 4 === 1 ? 'Evet' : '', i === 3 ? 'Evet' : '', i === 0 ? 'MUSTAFA' : '']));
+  const cins = 'EEEKKEKEKKE';
+  const aoa = [['Ad Soyad', 'Cinsiyet', 'Ayrı Oturmalı', 'Ön Sıra', 'Ayrı Tut']];
+  names.forEach((n, i) => aoa.push([n, OA.GENDER[cins[i]], i % 4 === 1 ? 'Evet' : '', i === 3 ? 'Evet' : '', i === 0 ? 'MUSTAFA' : '']));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [{ wch: 24 }, { wch: 11 }, { wch: 10 }, { wch: 24 }];
+  ws['!cols'] = [{ wch: 24 }, { wch: 10 }, { wch: 13 }, { wch: 10 }, { wch: 24 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Öğrenciler');
   XLSX.writeFile(wb, 'ogrenci-listesi-sablon.xlsx');

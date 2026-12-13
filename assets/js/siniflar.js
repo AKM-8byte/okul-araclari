@@ -6,7 +6,7 @@ OA.topbar({
     intro: 'Öğrenci listelerini bir kez girersiniz, tüm araçlar aynı listeyi kullanır. Şu şekilde kullanılır:',
     steps: [
       { icon: '➕', title: 'Sınıf oluşturun', text: '"Yeni sınıf" ile sınıf ekleyin ve adını (ör. 9-A) yazın.' },
-      { icon: '👥', title: 'Öğrencileri ekleyin', text: 'Numara ve isimleri tek tek yazın, toplu yapıştırın ya da Excel dosyasından yükleyin. E-Okul\'dan aldığınız listeyi de kullanabilirsiniz.' },
+      { icon: '👥', title: 'Öğrencileri ekleyin', text: 'Numara, isim ve kız/erkek bilgisini tek tek girin, toplu yapıştırın ya da Excel dosyasından yükleyin. E-Okul\'dan aldığınız listeyi de kullanabilirsiniz.' },
       { icon: '🔗', title: 'Araçlarda kullanın', text: 'Diğer araçlarda "Sınıflarımdan" düğmesi ya da sınıf seçme kutusu bu listeleri getirir.' },
       { icon: '📥', title: 'Yedekleyin', text: 'Listeyi Excel\'e aktararak saklayabilir, başka bir bilgisayara taşıyabilirsiniz.' }
     ]
@@ -18,12 +18,20 @@ const esc = OA.esc, toast = OA.toast, C = OA.classes;
 let sel = C.active()?.id || null;
 let sortBy = '';
 
+// Kız / Erkek düğmeleri; seçili olana tekrar basmak bilgiyi temizler
+const gpick = (v, who) => `<span class="gpick" role="group" aria-label="${esc(who)}">${Object.entries(OA.GENDER).map(([g, t]) =>
+  `<button type="button" data-g="${g}" class="${v === g ? 'on' : ''}" aria-pressed="${v === g}">${t}</button>`).join('')}</span>`;
+function setPick(el, v) {
+  el.querySelectorAll('[data-g]').forEach(b => { const on = b.dataset.g === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
+const countText = c => OA.genderSummary(c.students) || 'Kız/erkek bilgisi girilmemiş';
+
 function renderList() {
   const list = C.list();
   $('#clist').innerHTML = list.length ? list.map(c => `
     <button class="citem ${c.id === sel ? 'on' : ''}" data-id="${c.id}">
       <span class="ci" style="--h:${OA.hue(c.name)}">${esc(c.name.slice(0, 4))}</span>
-      <span><b>${esc(c.name)}</b><small>${c.students.length} öğrenci</small></span>
+      <span><b>${esc(c.name)}</b><small>${c.students.length} öğrenci${OA.genderSummary(c.students) ? ' · ' + OA.genderSummary(c.students) : ''}</small></span>
     </button>`).join('') : '<div class="small">Henüz sınıf yok. "+ Yeni sınıf" ile başlayın.</div>';
 }
 
@@ -41,6 +49,7 @@ function renderEditor() {
     <div class="ed-head">
       <input class="input" id="cname" value="${esc(c.name)}" aria-label="Sınıf adı">
       <span class="chip">${c.students.length} öğrenci</span>
+      ${c.students.length ? `<span class="chip" id="gcount">${countText(c)}</span>` : ''}
       <span class="spacer"></span>
       <button class="btn sm" id="btnPaste">📋 Yapıştır</button>
       <button class="btn sm" id="btnXls">📂 Excel'den</button>
@@ -49,18 +58,20 @@ function renderEditor() {
       <button class="btn sm danger" id="btnDel">🗑️ Sınıfı sil</button>
       <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
     </div>
-    <div class="row" style="margin-bottom:10px;flex-wrap:nowrap;max-width:560px">
-      <input class="input" id="newNo" placeholder="No" style="width:84px;flex:none">
-      <input class="input" id="newName" placeholder="Öğrenci adı yazıp Enter'a basın…">
+    <div class="row add-row">
+      <input class="input" id="newNo" placeholder="No" aria-label="Okul numarası" style="width:84px;flex:none">
+      <input class="input" id="newName" placeholder="Öğrenci adı yazıp Enter'a basın…" aria-label="Öğrenci adı">
+      <span id="newG">${gpick('', 'Yeni öğrenci kız mı erkek mi')}</span>
       <button class="btn" id="btnAdd">Ekle</button>
     </div>
     <div class="twrap">${st.length ? `
       <table class="stu-tbl">
-        <thead><tr><th class="ix">#</th><th><button class="btn ghost sm" data-sort="no">No ↕</button></th><th><button class="btn ghost sm" data-sort="name">Ad Soyad ↕</button></th><th></th></tr></thead>
+        <thead><tr><th class="ix">#</th><th><button class="btn ghost sm" data-sort="no">No ↕</button></th><th><button class="btn ghost sm" data-sort="name">Ad Soyad ↕</button></th><th>Kız / Erkek</th><th></th></tr></thead>
         <tbody>${st.map((s, i) => `<tr data-id="${s.id}">
           <td class="ix">${i + 1}</td>
           <td class="no"><input value="${esc(s.no)}" data-f="no" aria-label="Okul numarası"></td>
           <td><div class="row" style="flex-wrap:nowrap"><span class="av" style="--h:${OA.hue(s.name)}">${esc(OA.initials(s.name))}</span><input value="${esc(s.name)}" data-f="name" aria-label="Ad soyad"></div></td>
+          <td class="g">${gpick(s.cins || '', s.name)}</td>
           <td style="width:40px"><button class="x" data-del title="Sil">✕</button></td></tr>`).join('')}
         </tbody></table>` : '<div class="empty"><div class="big">👥</div>Bu sınıfta henüz öğrenci yok.</div>'}
     </div>`;
@@ -87,7 +98,13 @@ function bindEditor(c) {
   });
   $('#editor').onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.del != null) {
+    if (b.dataset.g) {
+      const tr = b.closest('tr'), v = b.classList.contains('on') ? '' : b.dataset.g;
+      setPick(b.parentElement, v);
+      if (!tr) return $('#newName').focus();
+      c.students.find(x => x.id === tr.dataset.id).cins = v; C.save(c);
+      $('#gcount').textContent = countText(c); renderList();
+    } else if (b.dataset.del != null) {
       const s = c.students.find(x => x.id === b.closest('tr').dataset.id);
       if (!confirm(`${s.name} silinsin mi?`)) return;
       c.students = c.students.filter(x => x !== s); C.save(c); renderAll();
@@ -95,7 +112,7 @@ function bindEditor(c) {
   };
   const addOne = () => {
     if (!$('#newName').value.trim()) return;
-    const res = addTo(c, [{ no: $('#newNo').value, name: $('#newName').value }]);
+    const res = addTo(c, [{ no: $('#newNo').value, name: $('#newName').value, cins: $('#newG .on')?.dataset.g }]);
     if (res.dup) toast('Bu ad ve numarayla kayıtlı bir öğrenci zaten var. Aynı adlı başka bir öğrenciyse numarasını yazın.', { ms: 5000 });
     $('#newNo').focus();
   };
@@ -112,8 +129,8 @@ function bindEditor(c) {
   $('#file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) readExcel(f, c); };
   $('#btnExport').onclick = () => {
     if (typeof XLSX === 'undefined') return toast('Excel aracı yüklenemedi; sayfayı yenileyip tekrar deneyin');
-    const ws = XLSX.utils.aoa_to_sheet([['No', 'Ad Soyad'], ...c.students.map(s => [s.no, s.name])]);
-    ws['!cols'] = [{ wch: 8 }, { wch: 28 }];
+    const ws = XLSX.utils.aoa_to_sheet([['No', 'Ad Soyad', 'Cinsiyet'], ...c.students.map(s => [s.no, s.name, OA.GENDER[s.cins] || ''])]);
+    ws['!cols'] = [{ wch: 8 }, { wch: 28 }, { wch: 10 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Öğrenciler');
     XLSX.writeFile(wb, `${c.name.replace(/[\\/:*?"<>|\s]+/g, '-') || 'sinif'}.xlsx`);
   };
@@ -125,8 +142,8 @@ function pasteDialog(c) {
   wrap.innerHTML = `
     <div class="modal">
       <div class="modal-hero"><div class="modal-emoji">📋</div><div><div class="eyebrow">Toplu ekle</div><h2>Listeyi yapıştırın</h2></div></div>
-      <p class="modal-intro">Her satıra bir öğrenci. Excel'den "No" ve "Ad Soyad" sütunlarını birlikte kopyalarsanız numaralar da alınır.</p>
-      <textarea class="input" rows="10" placeholder="123	AHMET YILMAZ&#10;124	AYŞE KAYA"></textarea>
+      <p class="modal-intro">Her satıra bir öğrenci. Excel'den "No" ve "Ad Soyad" sütunlarını birlikte kopyalarsanız numaralar da alınır. Cinsiyet sütunu (K / E ya da Kız / Erkek) varsa onu da kopyalayabilir, elle yazarken adın sonuna (K) ya da (E) ekleyebilirsiniz.</p>
+      <textarea class="input" rows="10" placeholder="123	AHMET YILMAZ	E&#10;124	AYŞE KAYA	K"></textarea>
       <div class="modal-foot" style="margin-top:14px"><button class="btn" data-no>Vazgeç</button><button class="btn primary" data-ok>Ekle</button></div>
     </div>`;
   document.body.appendChild(wrap);
@@ -141,7 +158,7 @@ function fromTools(c) {
   const sira = OA.store.get('siraAyarlama.v1', null)?.students || [];
   const not = OA.store.get('oa.notCizelgesi', null)?.students || [];
   if (!sira.length && !not.length) return toast('Diğer araçlarda kayıtlı öğrenci bulunamadı');
-  const res = addTo(c, [...not.map(s => ({ no: s.no, name: s.name })), ...sira.map(s => ({ name: s.name }))]);
+  const res = addTo(c, [...not.map(s => ({ no: s.no, name: s.name })), ...sira.map(s => ({ name: s.name, cins: s.cins }))]);
   toast(`${res.msg} (Sınıf Oturma Düzeni ve Not Çizelgesi'nden)`, { ms: 5000 });
 }
 

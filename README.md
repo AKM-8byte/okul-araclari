@@ -22,8 +22,8 @@ Filmler sessizdir, anlatım alt yazı olarak görünür. Kaynakları ve yeniden 
 
 | Araç | Açıklama |
 | --- | --- |
-| 📚 Sınıflarım | Sınıf ve öğrenci listelerini yönetin |
-| 🪑 Sınıf Oturma Düzeni | Öğrencileri kurallara göre sıralara otomatik yerleştirir |
+| 📚 Sınıflarım | Sınıf ve öğrenci listelerini (kız/erkek bilgisiyle) yönetin |
+| 🪑 Sınıf Oturma Düzeni | Öğrencileri kurallara göre (ayrı oturma, ön sıra, kız/erkek düzeni) sıralara otomatik yerleştirir |
 | 🧮 Not / Ortalama Hesaplayıcı | Ders, dönem, yıl sonu ve ağırlıklı ortalama |
 | 📊 Sınıf Not Çizelgesi | Notlar, ortalamalar, istatistikler, Excel çıktısı |
 | 🎯 LGS / YKS Puan Hesaplayıcı | Net ve tahmini LGS, TYT, AYT puanı |
