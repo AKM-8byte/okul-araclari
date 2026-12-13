@@ -65,6 +65,13 @@
   .tog.on{opacity:1}
   .tog.t.on{background:var(--warn-soft);border-color:var(--talk)}
   .tog.f.on{background:var(--ok-soft);border-color:var(--ok)}
+  .tog.g{opacity:1;padding:1px 4px;min-width:36px;text-align:center;font:inherit;font-size:12px;font-weight:900;color:var(--muted)}
+  .tog.g[data-g="K"]{color:var(--bad);background:var(--bad-soft);border-color:var(--bad)}
+  .tog.g[data-g="E"]{color:var(--info);background:var(--info-soft);border-color:var(--info)}
+  .gline{margin-top:8px;font-weight:700;font-size:13.5px;color:var(--muted)}
+  .gline.ok{color:var(--ok)} .gline.warn{color:var(--warn)}
+  .simple .card .gd{min-width:16px;height:16px;padding:0 3px;font-size:10px}
+  .adv .card .av .gd{position:absolute;left:-12px;bottom:-5px;min-width:18px;height:18px;border:1.5px solid var(--surface)}
   #pairs .pair{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--line-2);font-weight:700;font-size:13.5px}
   #warn{padding-left:18px;margin:6px 0 0;color:var(--bad);font-weight:700;font-size:13.5px}
   #warn li{margin:3px 0}
@@ -155,7 +162,7 @@
   .adv .rowlbl{left:-30px;top:30px}
 
   /* İşaretler gizliyken: ayrı oturmalı / ön sıra işaretleri, uyarılar ve ikili listesi görünmez (çıktıda da) */
-  .marks-off .tog,.marks-off .acts [data-act="talk"],.marks-off .lg-mark,.marks-off #pairsPanel,.marks-off #warn,.marks-off .st-talk,.marks-off .okline,.marks-off .card .ic,.marks-off .badges,.marks-off .mark-hint{display:none!important}
+  .marks-off .tog,.marks-off .acts [data-act="talk"],.marks-off .lg-mark,.marks-off #pairsPanel,.marks-off #warn,.marks-off .st-talk,.marks-off .okline,.marks-off .card .ic,.marks-off .badges,.marks-off .gd,.marks-off .gline,.marks-off .acts [data-act="cins"],.marks-off .mark-hint{display:none!important}
   .marks-off .simple .card.talk,.marks-off .simple .card.conflict{border:1px solid var(--seat-b)!important;box-shadow:0 1px 2px rgba(0,0,0,.15)!important}
   .marks-off .adv .card .av{box-shadow:0 3px 6px rgba(0,0,0,.2)!important;animation:none!important}
   .marks-off .adv .card.conflict .n{border-color:var(--line)!important;color:inherit!important}
@@ -186,6 +193,14 @@
       <label title="Her grupta önden arkaya kaç sıra var">Sıra <input class="input num" type="number" id="lr" min="1" max="15"></label>
       <label title="Bir sırada kaç öğrenci oturuyor">Sırada kişi <input class="input num" type="number" id="lp" min="1" max="4"></label>
     </div>
+    <div class="tb-group">
+      <span class="tb-label">🧑‍🤝‍🧑 Yan yana</span>
+      <div class="seg" id="gmode" role="group" aria-label="Yan yana oturanların kız / erkek düzeni">
+        <button type="button" data-gm="ayri" title="Kız kızla, erkek erkekle oturur">Aynı cinsiyet</button>
+        <button type="button" data-gm="karma" title="Kız ile erkek yan yana oturur">Farklı cinsiyet</button>
+        <button type="button" data-gm="" title="Kız / erkek ayrımı yapılmaz, rastgele oturur">Karışık</button>
+      </div>
+    </div>
     <div class="seg" id="viewSeg" role="tablist" aria-label="Görünüm">
       <button data-view="simple">▦ Basit</button>
       <button data-view="adv">🏫 Gelişmiş</button>
@@ -204,7 +219,7 @@
         <h2><span><span class="h-ic">📋</span> Öğrenci Listesi</span> <span class="chip" id="count"></span></h2>
         <div id="drop"><span class="big">📂</span><b>Excel dosyasını buraya sürükleyin</b><br>ya da tıklayıp seçin (.xlsx, .xls, .csv)</div>
         <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
-        <div class="small" style="margin-top:8px">Sütunlar: <b>Ad Soyad</b>, <b>Ayrı Oturmalı</b> (Evet/X), isteğe bağlı <b>Ön Sıra</b>, <b>Ayrı Tut</b>.
+        <div class="small" style="margin-top:8px">Sütunlar: <b>Ad Soyad</b>, <b>Ayrı Oturmalı</b> (Evet/X), isteğe bağlı <b>Cinsiyet</b> (K/E), <b>Ön Sıra</b>, <b>Ayrı Tut</b>.
           <a href="#" id="tpl">Örnek şablonu indir</a></div>
         <div class="row" style="margin-top:10px">
           <button class="btn sm" id="btnFromCls" title="Sınıflarım'daki bir sınıfı yükle">📚 Sınıflarımdan yükle</button>
@@ -212,10 +227,11 @@
         </div>
         <div class="row" style="margin-top:12px;flex-wrap:nowrap">
           <input class="input" type="text" id="newName" placeholder="Öğrenci adı yazın…">
+          <button class="tog g" id="newG" type="button" data-g="" title="Kız / erkek: değiştirmek için tıklayın"></button>
           <button class="btn" id="btnAdd">Ekle</button>
         </div>
         <input class="input" type="text" id="search" placeholder="🔎 Listede ara…" style="margin-top:8px">
-        <div class="small" style="margin-top:8px"><span class="mark-hint">🔹 ayrı oturmalı · 👓 ön sırada olmalı · </span>İsmi sınıftaki bir koltuğa sürükleyebilirsiniz.</div>
+        <div class="small" style="margin-top:8px"><span class="mark-hint">K/E kız ya da erkek (tıkladıkça değişir) · 🔹 ayrı oturmalı · 👓 ön sırada olmalı · </span>İsmi sınıftaki bir koltuğa sürükleyebilirsiniz.</div>
         <div id="list"></div>
       </div>
 

@@ -225,18 +225,38 @@
     },
     remove(id) { const d = this.data(); d.list = d.list.filter(c => c.id !== id); if (d.active === id) d.active = d.list[0]?.id || null; store.set(CL_KEY, d); },
     create(name, students = []) {
-      return this.save({ id: uid(), name: name || 'Yeni Sınıf', students: students.map(s => ({ id: uid(), no: String(s.no ?? '').trim(), name: up(s.name) })).filter(s => s.name) });
+      return this.save({ id: uid(), name: name || 'Yeni Sınıf', students: students.map(s => ({ id: uid(), no: String(s.no ?? '').trim(), name: up(s.name), cins: parseGender(s.cins) })).filter(s => s.name) });
     }
   };
 
+  // ---------- Kız / erkek bilgisi: öğrencide cins alanı 'K', 'E' ya da '' (belirtilmemiş) ----------
+  const GENDER = { K: 'Kız', E: 'Erkek' };
+  function parseGender(v) {
+    const t = up(v).replace(/[().]/g, '');
+    return /^(K|KIZ|KADIN|BAYAN)$/.test(t) ? 'K' : /^(E|ERKEK|BAY)$/.test(t) ? 'E' : '';
+  }
+  // "12 kız · 10 erkek · 2 belirtilmemiş"; hiç bilgi girilmemişse boş döner
+  function genderSummary(list) {
+    const n = g => list.filter(s => (s.cins || '') === g).length, k = n('K'), e = n('E'), b = n('');
+    return k + e ? `${k} kız · ${e} erkek` + (b ? ` · ${b} belirtilmemiş` : '') : '';
+  }
+
   // ---------- Öğrenci listesi içe aktarma (Sınıflarım, Not Çizelgesi, Oturma Düzeni ortak) ----------
-  // Yapıştırılan metin: "12<TAB>AHMET<TAB>YILMAZ", "12. Ahmet Yılmaz", "12 Ahmet Yılmaz" ya da yalnızca ad
+  // Yapıştırılan metin: "12<TAB>AHMET<TAB>YILMAZ", "12. Ahmet Yılmaz", "12 Ahmet Yılmaz" ya da yalnızca ad.
+  // Cinsiyet ayrı sütunda (K / E / Kız / Erkek) ya da satır sonunda parantez içinde, "(K)" biçiminde olabilir
   function parseStudentLines(text) {
     return String(text).split(/\r?\n/).map(l => {
       const parts = l.split('\t').map(x => x.trim()).filter(Boolean);
-      if (parts.length > 1 && /^\d+$/.test(parts[0])) return { no: parts[0], name: parts.slice(1).join(' ') };
-      const m = l.trim().match(/^(\d+)[.)\s-]+(.+)$/);
-      return m ? { no: m[1], name: m[2] } : { name: parts.join(' ') };
+      let cins = '';
+      const gi = parts.findIndex((p, i) => i > 0 && parseGender(p) && parts.slice(0, i).some(x => !/^\d+$/.test(x)));
+      if (gi > 0) cins = parseGender(parts.splice(gi, 1)[0]);
+      else if (parts.length) {
+        const last = parts[parts.length - 1], par = last.match(/\(([^()]+)\)$/);
+        if (par && parseGender(par[1])) { cins = parseGender(par[1]); parts[parts.length - 1] = last.slice(0, par.index).trim(); }
+      }
+      if (parts.length > 1 && /^\d+$/.test(parts[0])) return { no: parts[0], name: parts.slice(1).join(' '), cins };
+      const m = parts.join(' ').match(/^(\d+)[.)\s-]+(.+)$/);
+      return m ? { no: m[1], name: m[2], cins } : { name: parts.join(' '), cins };
     }).filter(r => r.name || r.no);
   }
   // Excel satırlarında başlık, ad, soyad ve numara sütunlarını bulur (e-Okul: "Sıra No | Öğrenci No | Adı | Soyadı")
@@ -248,33 +268,43 @@
     const head = hi >= 0 ? low(rows[hi]) : [];
     const data = hi >= 0 ? rows.slice(hi + 1) : rows;
     const width = Math.max(0, ...rows.map(r => r.length));
+    // Cinsiyet sütunu: başlığından ya da (başlık yoksa) dolu hücrelerin hepsi K / E / Kız / Erkek olmasından anlaşılır
+    let cinsCol = head.findIndex(h => /^(c[iı]ns[iı]yet[iı]?|k[ıi]z ?\/ ?erkek|erkek ?\/ ?k[ıi]z|k ?\/ ?e|e ?\/ ?k)$/.test(h));
+    if (cinsCol < 0 && hi < 0) for (let k = 0; k < width && cinsCol < 0; k++) {
+      const v = data.map(r => String(r[k] ?? '').trim()).filter(Boolean);
+      if (v.length > data.length / 2 && v.every(parseGender)) cinsCol = k;
+    }
     const surCol = head.findIndex(h => /^soyad[ıi]?$/.test(h));
     let nameCol = head.findIndex((h, i) => i !== surCol && NAME.test(h));
     if (nameCol < 0) for (let k = 0; k < width && nameCol < 0; k++)
-      if (k !== surCol && data.filter(r => String(r[k] ?? '').trim() && !isNum(r[k])).length > data.length / 2) nameCol = k;
+      if (k !== surCol && k !== cinsCol && data.filter(r => String(r[k] ?? '').trim() && !isNum(r[k])).length > data.length / 2) nameCol = k;
     let noCol = head.findIndex(h => /^(no|numara|okul no|okul numaras[ıi]|öğrenci no|ogrenci no|öğrenci numaras[ıi])$/.test(h));
     if (noCol < 0 && hi < 0 && nameCol > 0 && data.every(r => !String(r[nameCol - 1] ?? '').trim() || isNum(r[nameCol - 1]))) noCol = nameCol - 1;
-    return { hi, head, data, nameCol, surCol, noCol, isNum,
-      student: r => ({ no: noCol >= 0 ? String(r[noCol] ?? '').trim() : '', name: [r[nameCol], surCol >= 0 ? r[surCol] : ''].map(x => String(x ?? '').trim()).filter(Boolean).join(' ') }) };
+    return { hi, head, data, nameCol, surCol, noCol, cinsCol, isNum,
+      student: r => ({ cins: cinsCol >= 0 ? parseGender(r[cinsCol]) : '', no: noCol >= 0 ? String(r[noCol] ?? '').trim() : '', name: [r[nameCol], surCol >= 0 ? r[surCol] : ''].map(x => String(x ?? '').trim()).filter(Boolean).join(' ') }) };
   }
   // Satırları listeye ekler. Aynı ad + aynı numara tekrar sayılıp atlanır; aynı adlı ama farklı numaralı
-  // öğrenciler (ör. iki "AYŞE YILMAZ") ayrı eklenir. Numarası boş kayıtlı öğrenciye numara gelirse numarası doldurulur.
+  // öğrenciler (ör. iki "AYŞE YILMAZ") ayrı eklenir. Numarası ya da cinsiyeti boş kayıtlı öğrenciye bu bilgi gelirse tamamlanır.
   function mergeStudents(list, rows, make = (no, name) => ({ id: uid(), no, name })) {
-    let added = 0, dup = 0, bad = 0, filled = 0;
+    let added = 0, dup = 0, bad = 0, filled = 0, gendered = 0;
     for (const r of rows) {
-      const name = up(r.name), no = String(r.no ?? '').trim();
+      const name = up(r.name), no = String(r.no ?? '').trim(), cins = parseGender(r.cins);
       if (!name || /^\d+$/.test(name)) { bad++; continue; }
       const same = list.filter(s => up(s.name) === name);
       const twin = same.find(s => String(s.no ?? '').trim() === no) || (!no && same[0]);
-      if (twin) { if (r.sid && !twin.sid) twin.sid = r.sid; dup++; continue; }
+      if (twin) {
+        if (r.sid && !twin.sid) twin.sid = r.sid;
+        if (cins && !twin.cins) { twin.cins = cins; gendered++; } else dup++;
+        continue;
+      }
       const blank = same.find(s => !String(s.no ?? '').trim());
-      if (blank) { blank.no = no; if (r.sid && !blank.sid) blank.sid = r.sid; filled++; continue; }
-      const s = make(no, name); if (r.sid) s.sid = r.sid;
+      if (blank) { blank.no = no; if (cins && !blank.cins) blank.cins = cins; if (r.sid && !blank.sid) blank.sid = r.sid; filled++; continue; }
+      const s = make(no, name); if (r.sid) s.sid = r.sid; if (cins) s.cins = cins;
       list.push(s); added++;
     }
-    const msg = `${added} öğrenci eklendi` + (filled ? `, ${filled} numarası tamamlandı` : '') +
+    const msg = `${added} öğrenci eklendi` + (filled ? `, ${filled} numarası tamamlandı` : '') + (gendered ? `, ${gendered} öğrencinin kız/erkek bilgisi tamamlandı` : '') +
       (dup ? `, ${dup} tekrar atlandı (aynı ad ve numara)` : '') + (bad ? `, ${bad} satır okunamadı` : '');
-    return { added, dup, bad, filled, msg };
+    return { added, dup, bad, filled, gendered, msg };
   }
 
   // Sınıf seçme penceresi; seçilen sınıfla (ya da vazgeçilirse null ile) çözülür
@@ -426,7 +456,7 @@
     wrap.addEventListener('click', e => { if (e.target === wrap) close(); });
   }
 
-  window.OA = { store, esc, toast, onEscape, roundScore, today, isoLocal, freshDate, markDate, shuffle, topbar, welcome, aboutDialog, toggleTheme, band, fmt, uid, up, initials, hue, eduYear, trDate, classes, parseStudentLines, findStudentColumns, mergeStudents, pickClass, fillClassSelect, renderPaper, backup, backupDialog };
+  window.OA = { store, esc, toast, onEscape, roundScore, today, isoLocal, freshDate, markDate, shuffle, topbar, welcome, aboutDialog, toggleTheme, band, fmt, uid, up, initials, hue, eduYear, trDate, classes, GENDER, parseGender, genderSummary, parseStudentLines, findStudentColumns, mergeStudents, pickClass, fillClassSelect, renderPaper, backup, backupDialog };
 })();
 
 // PWA: çevrimdışı çalışma için service worker kaydı (yalnızca http/https üzerinde)
