@@ -1,3 +1,5 @@
+**Türkçe** | [English](README.en.md)
+
 # 🎒 Okul Araçları
 
 Müdürler, öğretmenler ve öğrenciler için hazırlanmış, **tarayıcıda çalışan** okul araçları koleksiyonu. Kurulum, hesap ya da sunucu gerekmez; verileriniz yalnızca kendi cihazınızda (tarayıcı `localStorage`) saklanır ve hiçbir yere gönderilmez.
