@@ -98,4 +98,10 @@ Yeni araç eklerseniz `sw.js` içindeki `PRECACHE` listesine ekleyin ve `VERSION
 
 ## Lisans
 
-[PolyForm Noncommercial 1.0.0](LICENSE). Kişisel kullanım, okullar ve eğitim kurumları, kâr amacı gütmeyen ve kamu kurumları için serbesttir; **ticari kullanım yasaktır**. Ticari kullanım için izin almak isterseniz GitHub üzerinden iletişime geçin.
+Copyright © 2026 Ahmet Kayra Maden.
+
+Projenin özgün kaynak kodu [GNU Affero Genel Kamu Lisansı, sürüm 3 (AGPL-3.0-only)](LICENSE) ile lisanslanmıştır. Ticari kullanım dahil kullanım, değiştirme ve dağıtım lisans koşulları kapsamında serbesttir. Dağıtılan değiştirilmiş sürümler ve ağ üzerinden kullanıcılarla etkileşen değiştirilmiş sürümler için ilgili kaynak kodu sağlama yükümlülükleri geçerlidir.
+
+[Kaynak kodu](https://github.com/AKM-8byte/okul-araclari)
+
+Üçüncü taraf kütüphaneleri, yazı tipleri ve diğer materyaller kendi lisanslarına tabidir.

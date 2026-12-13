@@ -100,4 +100,10 @@ When adding a new tool, include it in the `PRECACHE` list in `sw.js` and increme
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE). Free for personal use, schools and educational institutions, nonprofits and government institutions; **commercial use is prohibited**. Contact the developer through GitHub to request permission for commercial use.
+Copyright © 2026 Ahmet Kayra Maden.
+
+The project's original source code is licensed under the [GNU Affero General Public License, version 3 (AGPL-3.0-only)](LICENSE). Use, modification and distribution, including commercial use, are permitted under the license terms. Corresponding source obligations apply to distributed modified versions and modified versions that interact with users over a network.
+
+[Source code](https://github.com/AKM-8byte/okul-araclari)
+
+Third-party libraries, fonts and other materials remain subject to their respective licenses.
