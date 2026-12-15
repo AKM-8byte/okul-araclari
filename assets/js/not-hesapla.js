@@ -25,11 +25,12 @@ const save = () => OA.store.set(KEY, S);
 const $ = s => document.querySelector(s);
 const esc = OA.esc;
 // Not: 0–100 arası sayı, ondalık virgül de olur (85,5). Aralık dışı değer sessizce 100'e kırpılmaz, hesaba katılmaz ve kutu kırmızı olur.
-const num = v => { const t = String(v ?? '').trim().replace(',', '.'); if (!t || isNaN(+t)) return null; const x = +t; return x < 0 || x > 100 ? null : x; };
-const badScore = v => { const t = String(v ?? '').trim().replace(',', '.'); return !!t && (isNaN(+t) || +t < 0 || +t > 100); };
+const num = v => { const t = String(v != null ? v : '').trim().replace(',', '.'); if (!t || isNaN(+t)) return null; const x = +t; return x < 0 || x > 100 ? null : x; };
+const badScore = v => { const t = String(v != null ? v : '').trim().replace(',', '.'); return !!t && (isNaN(+t) || +t < 0 || +t > 100); };
 const SCORE = 'type="text" inputmode="decimal" maxlength="5" autocomplete="off"';
 document.addEventListener('input', e => {
-  const t = e.target; if (!t.matches?.('input[inputmode="decimal"]')) return;
+  var _t$matches;
+  const t = e.target;if (!(((_t$matches = t.matches) != null) && _t$matches.call(t, 'input[inputmode="decimal"]'))) return;
   t.classList.toggle('bad-in', badScore(t.value));
   if (badScore(t.value)) OA.toast('Not 0 ile 100 arasında olmalı', { ms: 2500 });
 }, true);
@@ -41,7 +42,7 @@ function ring(score, title, extra = '', round = false) {
   const color = !b ? 'var(--line)' : { ok: 'var(--ok)', info: 'var(--info)', warn: 'var(--warn)', bad: 'var(--bad)' }[b.cls];
   return `
     <h2 style="justify-content:center">${title}</h2>
-    <div class="ring" style="--p:${score ?? 0};--c:${color}"><div><b>${OA.fmt(score)}</b><span>/ 100</span></div></div>
+    <div class="ring" style="--p:${score != null ? score : 0};--c:${color}"><div><b>${OA.fmt(score)}</b><span>/ 100</span></div></div>
     ${b ? `<div class="res-label">${b.label} <span class="chip ${b.cls}">${b.n}</span></div>` : '<div class="res-label muted">Not girin</div>'}
     ${extra}`;
 }
@@ -132,7 +133,7 @@ function calcDonem() {
   });
 }
 
-const yilScore = r => { const a = num(r.d1), b = num(r.d2); return a != null && b != null ? (a + b) / 2 : a ?? b; };
+const yilScore = r => { const a = num(r.d1), b = num(r.d2); return a != null && b != null ? (a + b) / 2 : a != null ? a : b; };
 function renderYil() {
   $('#yilBody').innerHTML = S.yil.map((r, i) => `<tr>
       <td><input class="input" value="${esc(r.ad)}" placeholder="Ders adı" data-f="ad" data-i="${i}"></td>

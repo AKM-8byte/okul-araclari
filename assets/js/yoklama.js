@@ -1,3 +1,4 @@
+var _OA$classes$active;
 // yoklama sayfasının kodu (CSP için satır içi script yerine ayrı dosya)
 OA.topbar({
   emoji: '📋', title: 'Yoklama Çizelgesi',
@@ -25,7 +26,7 @@ const WD = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const SYM = { v: '✓', y: '✗', i: 'İ', g: 'G' };
 const CYCLE = ['', 'v', 'y', 'i', 'g'];
 let S = {
-  classId: OA.classes.active()?.id || '', ym: TODAY.slice(0, 7), sat: false, brush: 'cycle', limitY: 10, limitT: 30, okul: '', ogretmen: '',
+  classId: (((_OA$classes$active = OA.classes.active()) == null) ? void 0 : _OA$classes$active.id) || '', ym: TODAY.slice(0, 7), sat: false, brush: 'cycle', limitY: 10, limitT: 30, okul: '', ogretmen: '',
   holidays: {}, rec: {}, printBlank: false,
   ...OA.store.get(KEY, {})
 };
@@ -51,15 +52,19 @@ function eduRange() {
 function tally(sid, onlyDays) {
   const r = rec(), t = { y: 0, i: 0, g: 0 }, E = eduRange();
   const dates = onlyDays ? onlyDays.map(d => d.iso) : Object.keys(r).filter(d => d >= E.from && d <= E.to);
-  for (const dt of dates) { if (S.holidays[dt]) continue; const m = r[dt]?.[sid]; if (t[m] != null) t[m]++; }
+  for (const dt of dates) {
+    var _r$dt;
+    if (S.holidays[dt]) continue;const m = ((_r$dt = r[dt]) == null) ? void 0 : _r$dt[sid];if (t[m] != null) t[m]++;
+  }
   return t;
 }
 // MEB: sınırı "aşan" öğrenci devamsızlıktan kalır; sınıra eşit olan henüz aşmamıştır (uyarı rengiyle gösterilir)
 const level = (n, lim) => n > lim ? 'bad' : n >= lim - 2 ? 'warn' : '';
 
 function render() {
+  var _OA$classes$active2;
   if (!OA.classes.list().length) S.classId = '';
-  else if (!cls()) S.classId = OA.classes.active()?.id;
+  else if (!cls()) S.classId = ((_OA$classes$active2 = OA.classes.active()) == null) ? void 0 : _OA$classes$active2.id;
   OA.fillClassSelect($('#cls'), S.classId);
   const [y, m] = S.ym.split('-').map(Number);
   $('#mlabel').textContent = `${MONTHS[m - 1]} ${y}`;
@@ -80,22 +85,32 @@ function render() {
     const mt = tally(s.id, D), at = tally(s.id);
     const tot = at.y + at.i, lv = level(at.y, S.limitY) || level(tot, S.limitT);
     html += `<tr><td class="nm" title="${esc(s.no)} ${esc(s.name)}"><small>${esc(s.no)}</small>${esc(s.name)}</td>${D.map((d, i) => {
-      const mk = r[d.iso]?.[s.id] || '', hol = S.holidays[d.iso];
+      var _r$d$iso;
+      const mk = (((_r$d$iso = r[d.iso]) == null) ? void 0 : _r$d$iso[s.id]) || '', hol = S.holidays[d.iso];
       return `<td class="c ${d.iso === TODAY ? 'today' : ''} ${hol ? 'hol' : ''} ${i && d.wd === 1 ? 'wk' : ''}" data-d="${d.iso}" data-s="${s.id}"><span class="m-${mk}">${hol ? '' : SYM[mk] || ''}</span></td>`;
     }).join('')}
     <td class="t">${mt.y || ''}</td><td class="t">${mt.i || ''}</td><td class="t">${mt.g || ''}</td>
     <td class="t ${lv}" title="${eduRange().label}: özürsüz ${at.y} gün (sınır ${S.limitY}), toplam ${tot} gün (sınır ${S.limitT})${lv === 'bad' ? ' — sınırı aştı' : lv ? ' — sınıra yakın' : ''}">${at.y} / ${tot}</td></tr>`;
   }
   html += `</tbody><tfoot><tr><td class="nm">Gelmeyen</td>${D.map(d => {
-    const n = S.holidays[d.iso] ? '' : studs.filter(s => ['y', 'i'].includes(r[d.iso]?.[s.id])).length;
+    const n = S.holidays[d.iso] ? '' : studs.filter(s => {
+      var _r$d$iso2;
+      return ['y', 'i'].includes(((_r$d$iso2 = r[d.iso]) == null) ? void 0 : _r$d$iso2[s.id]);
+    }).length;
     return `<td>${n || ''}</td>`;
   }).join('')}<td colspan="4"></td></tr></tfoot></table>`;
   $('#gridwrap').innerHTML = html;
   // m-v için arka plan gerekmiyor; diğer işaretler hücreyi doldursun
   document.querySelectorAll('.yk td.c span').forEach(sp => { if (/m-[yig]/.test(sp.className)) sp.parentElement.classList.add(sp.className); });
 
-  const todayAbs = studs.filter(s => ['y', 'i'].includes(r[TODAY]?.[s.id])).length;
-  const marked = studs.filter(s => r[TODAY]?.[s.id]).length;
+  const todayAbs = studs.filter(s => {
+    var _r$TODAY;
+    return ['y', 'i'].includes(((_r$TODAY = r[TODAY]) == null) ? void 0 : _r$TODAY[s.id]);
+  }).length;
+  const marked = studs.filter(s => {
+    var _r$TODAY2;
+    return ((_r$TODAY2 = r[TODAY]) == null) ? void 0 : _r$TODAY2[s.id];
+  }).length;
   const monthTot = studs.reduce((n, s) => { const t = tally(s.id, D); return n + t.y + t.i; }, 0);
   const risky = studs.filter(s => { const t = tally(s.id); return level(t.y, S.limitY) || level(t.y + t.i, S.limitT); });
   $('#stats').innerHTML = `
@@ -108,7 +123,7 @@ function render() {
 // ---------- İşaretleme ----------
 let dragging = false;
 function mark(td) {
-  if (!td?.dataset.d || S.holidays[td.dataset.d]) return;
+  if (!((td != null) && td.dataset.d) || S.holidays[td.dataset.d]) return;
   const r = rec(), d = td.dataset.d, sid = td.dataset.s;
   r[d] = r[d] || {};
   const cur = r[d][sid] || '';
@@ -157,11 +172,15 @@ document.querySelectorAll('[data-k]').forEach(el => el.addEventListener('input',
 function sheetRows(blank) {
   const c = cls(), D = days(), r = rec();
   const studs = [...c.students].sort((a, b) => (+a.no || 1e9) - (+b.no || 1e9));
-  return { D, studs, cell: (d, s) => S.holidays[d.iso] ? '' : blank ? '' : SYM[r[d.iso]?.[s.id]] || '' };
+  return { D, studs, cell: (d, s) => {
+    var _r$d$iso3;
+    return S.holidays[d.iso] ? '' : blank ? '' : SYM[((_r$d$iso3 = r[d.iso]) == null) ? void 0 : _r$d$iso3[s.id]] || '';
+  } };
 }
 $('#btnExport').onclick = () => {
+  var _cls;
   if (typeof XLSX === 'undefined') return OA.toast('Excel aracı yüklenemedi; sayfayı yenileyip tekrar deneyin');
-  if (!cls()?.students.length) return OA.toast('Önce sınıf seçin');
+  if (!(((_cls = cls()) != null) && _cls.students.length)) return OA.toast('Önce sınıf seçin');
   const { D, studs, cell } = sheetRows(false);
   const E = eduRange();
   const aoa = [['No', 'Ad Soyad', ...D.map(d => `${d.day} ${WD[d.wd]}${S.holidays[d.iso] ? ' (tatil)' : ''}`), 'Ay: Yok', 'Ay: İzinli', 'Ay: Geç',
@@ -174,12 +193,13 @@ $('#btnExport').onclick = () => {
   aoa.push([], ['', `✓ var · ✗ özürsüz · İ izinli (özürlü) · G geç. Sınırlar: özürsüz ${S.limitY}, toplam ${S.limitT} gün.`]);
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = [{ wch: 6 }, { wch: 24 }, ...D.map(() => ({ wch: 6 })), { wch: 8 }, { wch: 9 }, { wch: 7 }, { wch: 16 }, { wch: 15 }, { wch: 13 }];
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Yoklama');
+  const wb = XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb, ws, 'Yoklama');
   XLSX.writeFile(wb, `yoklama-${cls().name.replace(/[\\/:*?"<>|\s]+/g, '-')}-${S.ym}.xlsx`);
 };
 
 $('#btnPrintSet').onclick = () => {
-  if (!cls()?.students.length) return OA.toast('Önce sınıf seçin');
+  var _cls2;
+  if (!(((_cls2 = cls()) != null) && _cls2.students.length)) return OA.toast('Önce sınıf seçin');
   const wrap = document.createElement('div');
   wrap.className = 'modal-back no-print';
   wrap.innerHTML = `

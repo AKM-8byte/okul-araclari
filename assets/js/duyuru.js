@@ -1,3 +1,4 @@
+var _document$fonts, _document$fonts2;
 // duyuru sayfasının kodu (CSP için satır içi script yerine ayrı dosya)
 OA.topbar({
   emoji: '📢', title: 'Duyuru Afişi',
@@ -147,7 +148,7 @@ if (!S.moves || typeof S.moves !== 'object' || Array.isArray(S.moves)) S.moves =
 // Okul kimliği: kurum adı, logo, iletişim, imza ve renkler bir kez kaydedilir, tüm afişlerde kullanılır
 const KURUM_KEY = 'oa.kurum';
 let kurum = OA.store.get(KURUM_KEY, null);
-const lockColors = st => { if (kurum?.lock && kurum.c1) { st.c1 = kurum.c1; st.c2 = kurum.c2; } return st; };
+const lockColors = st => { if ((kurum != null) && kurum.lock && kurum.c1) { st.c1 = kurum.c1; st.c2 = kurum.c2; } return st; };
 function applyKurum() {
   if (!kurum) return;
   Object.assign(S, { org: kurum.org || '', logo: kurum.logo || '', contact: kurum.contact || '', sign: kurum.sign || S.sign });
@@ -162,7 +163,7 @@ for (const k of DESIGN_KEYS) if (S[k] === undefined) S[k] = clone(TEMPLATES[1].d
 (() => {
   const pr = OA.store.get('oa.duyuru.preset', null);
   if (!pr) return;
-  try { localStorage.removeItem('oa.duyuru.preset'); } catch {}
+  try { localStorage.removeItem('oa.duyuru.preset'); } catch (_unused) {}
   const t = TEMPLATES.find(x => x.id === pr.tpl) || TEMPLATES[0];
   S = { ...S, ...clone(t.d), ...clone(CONTENT_KEYS), tpl: t.id, onlyDesign: false };
   Object.assign(S, { kicker: pr.kicker, title: pr.title, sub: pr.sub, text: pr.text, date: pr.date, date2: pr.date2 || '', time: '', time2: '', place: '', emoji: pr.emoji, iconType: 'emoji', ftab: 'icerik' });
@@ -224,12 +225,13 @@ const timeText = (a, b) => a && b ? `${a} – ${b}` : a || (b ? `${b}'e kadar` :
 const hl = t => esc(t).replace(/\*([^*]+)\*/g, '<mark class="hl">$1</mark>').replace(/\*/g, '');
 const qrCache = {};
 function qrSrc(text) {
+  var _div$querySelector;
   if (!text || typeof QRCode === 'undefined') return '';
   if (qrCache[text]) return qrCache[text];
   const div = document.createElement('div');
-  try { new QRCode(div, { text, width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M }); } catch { return ''; }
+  try { new QRCode(div, { text, width: 300, height: 300, correctLevel: QRCode.CorrectLevel.M }); } catch (_unused2) { return ''; }
   const c = div.querySelector('canvas');
-  return (qrCache[text] = c ? c.toDataURL('image/png') : div.querySelector('img')?.src || '');
+  return (qrCache[text] = c ? c.toDataURL('image/png') : (((_div$querySelector = div.querySelector('img')) == null) ? void 0 : _div$querySelector.src) || '');
 }
 function readImage(file, max, type) {
   return new Promise((ok, fail) => {
@@ -353,7 +355,10 @@ function parts(st) {
     foot: sh.foot ? `<div class="p-foot"><span>${esc(st.org)}</span>${st.contact ? `<span class="mid">${esc(st.contact)}</span>` : ''}<span>${esc(st.sign)}</span></div>` : ''
   };
   P.row2 = (o = {}) => (P.progBox || (!o.noQr && P.qrBox)) ? `<div class="p-row2">${P.progBox}${o.noQr ? '' : P.qrBox}</div>` : '';
-  P.stack = (o = {}) => [o.noTitle ? '' : P.title, o.noSub ? '' : P.sub, o.noPhoto ? '' : P.photo, o.noInfo ? '' : (o.infoHtml ?? P.info), P.callout, P.text, P.row2(o)].join('');
+  P.stack = (o = {}) => {
+    var _o$infoHtml;
+    return [o.noTitle ? '' : P.title, o.noSub ? '' : P.sub, o.noPhoto ? '' : P.photo, o.noInfo ? '' : ((_o$infoHtml = o.infoHtml) != null ? _o$infoHtml : P.info), P.callout, P.text, P.row2(o)].join('');
+  };
   P.countRozet = cd && st.cdStyle !== 'kutu' ? `<div class="p-count ${cd.n > 1 ? '' : 'w'}"><b>${cd.big}</b>${cd.small ? `<span>${esc(cd.small)}</span>` : ''}</div>` : '';
   // Büyük tarih bloğu gösteren düzenlerde tarih ve saat kutuları tekrar edilmez
   P.infoNoDate = infoHTML(boxes.filter(b => !b[2] || (b[2] === 'date' && st.date2)));
@@ -482,14 +487,15 @@ const FX_COLORS = [['c1', 'Vurgu 1'], ['c2', 'Vurgu 2'], ['ink', 'Yazı rengi'],
 const fxColor = (k, st) => ({ c1: st.c1, c2: st.c2, ink: st.ink, beyaz: '#ffffff', sari: '#facc15', kirmizi: '#ef4444' })[k] || st.c2;
 const BURST = Array.from({ length: 36 }, (_, i) => { const a = i / 36 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 38 : 50; return `${(50 + Math.cos(a) * r).toFixed(1)},${(50 + Math.sin(a) * r).toFixed(1)}`; }).join(' ');
 function itemHTML(it, st) {
+  var _badge$arrow$circle$s;
   const txt = `<span class="fx-t">${it.t === 'emoji' ? emojiHTML(it.txt || '🎉') : esc(it.txt || '')}</span>`, F = 'style="fill:var(--fc)"', K = 'style="stroke:var(--fc)"';
-  const inner = {
+  const inner = (_badge$arrow$circle$s = {
     badge: `<svg viewBox="0 0 100 100"><polygon points="${BURST}" ${F}/></svg>${txt}`,
     arrow: `<svg viewBox="0 0 160 90"><path d="M8 72C40 12 100 2 140 40" fill="none" ${K} stroke-width="7" stroke-linecap="round"/><path d="M116 42L143 44L139 17" fill="none" ${K} stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
     circle: `<svg viewBox="0 0 220 110"><path d="M30 60C20 20 120 4 180 22C220 36 214 84 150 98C90 110 20 96 18 58C16 34 60 16 110 14" fill="none" ${K} stroke-width="6" stroke-linecap="round"/></svg>`,
     star: `<svg viewBox="0 0 100 100"><polygon points="50,4 61,37 96,37 68,58 78,92 50,72 22,92 32,58 4,37 39,37" ${F}/></svg>`,
     heart: `<svg viewBox="0 0 100 92"><path d="M50 88C20 66 2 50 2 28A24 24 0 0 1 50 16A24 24 0 0 1 98 28C98 50 80 66 50 88Z" ${F}/></svg>`
-  }[it.t] ?? txt;
+  }[it.t]) != null ? _badge$arrow$circle$s : txt;
   return `<div class="fx fx-${it.t}" data-fx="${it.id}" data-part="fx:${it.id}" style="left:${it.x}px;top:${it.y}px;transform:rotate(${it.r || 0}deg) scale(${it.s || 1});--fc:${fxColor(it.c, st)}">${inner}</div>`;
 }
 let duoSeq = 0;
@@ -581,7 +587,10 @@ function showVariants() {
   variants = layouts.map(l => { const v = { ...S, ...randomDesign(R, S), layout: l }; if (l === 'pano' && lum(v.paper) > .45) v.ground = 'mantar'; if (l === 'defter' && lum(v.paper) > .45) v.ground = 'defter'; if (l === 'kolaj' && lum(v.paper) > .45) v.ground = 'kraft'; return lockColors(v); });
   $('#varisWrap').style.display = '';
   const w = Math.max(110, Math.floor(($('#varis').clientWidth || 600) / 3) - 14);
-  $('#varis').innerHTML = variants.map((v, i) => thumbHTML(v, w, `data-vi="${i}"`, `<div class="tname">${LAYOUTS[v.layout]}<small>${PALETTES.find(p => p[1] === v.c1 && p[2] === v.c2)?.[0] || ''} · ${PAIRS.find(p => p[1] === v.font)?.[0] || ''}</small></div>`)).join('');
+  $('#varis').innerHTML = variants.map((v, i) => {
+    var _PALETTES$find, _PAIRS$find;
+    return thumbHTML(v, w, `data-vi="${i}"`, `<div class="tname">${LAYOUTS[v.layout]}<small>${(((_PALETTES$find = PALETTES.find(p => p[1] === v.c1 && p[2] === v.c2)) == null) ? void 0 : _PALETTES$find[0]) || ''} · ${(((_PAIRS$find = PAIRS.find(p => p[1] === v.font)) == null) ? void 0 : _PAIRS$find[0]) || ''}</small></div>`);
+  }).join('');
   fitThumbs($('#varis'));
 }
 
@@ -617,7 +626,10 @@ const fmtVal = (k, v) => k === 'tilt' ? v + '°' : ['patOpacity', 'bgOpacity', '
 function renderForm() {
   document.querySelectorAll('#ftabs button').forEach(b => b.classList.toggle('on', b.dataset.ft === S.ftab));
   document.querySelectorAll('[data-fp]').forEach(p => p.style.display = p.dataset.fp === S.ftab ? '' : 'none');
-  document.querySelectorAll('[data-f]').forEach(el => { if (document.activeElement !== el) el.value = S[el.dataset.f] ?? ''; });
+  document.querySelectorAll('[data-f]').forEach(el => {
+    var _S$el$dataset$f;
+    if (document.activeElement !== el) el.value = (_S$el$dataset$f = S[el.dataset.f]) != null ? _S$el$dataset$f : '';
+  });
   document.querySelectorAll('[data-c]').forEach(el => { el.value = S[el.dataset.c]; });
   document.querySelectorAll('[data-n]').forEach(el => { el.value = S[el.dataset.n]; });
   document.querySelectorAll('[data-v-of]').forEach(el => { el.textContent = fmtVal(el.dataset.vOf, S[el.dataset.vOf]); });
@@ -686,7 +698,7 @@ function pickImage(kind) {
       if (kind in S.show) S.show[kind] = true;
       if (kind === 'iconImg') { S.iconType = 'image'; if (!S.emojiPos.length) S.emojiPos = ['rozet']; }
       commit(true); save(); renderForm(); renderPoster();
-    } catch { OA.toast('Resim okunamadı'); }
+    } catch (_unused3) { OA.toast('Resim okunamadı'); }
   };
   inp.click();
 }
@@ -703,7 +715,10 @@ const PARTS = [
 const HIDE = { kicker: 'kicker', org: 'org', logo: 'logo', sub: 'sub', photo: 'photo', info: 'info', callout: 'callout', text: 'text', program: 'program', qr: 'qr', foot: 'foot', count: 'count' };
 const ANCHORS = [['tl', '↖', 'Sol üst'], ['tc', '↑', 'Üst orta'], ['tr', '↗', 'Sağ üst'], ['ml', '←', 'Sol orta'], ['mc', '•', 'Tam orta'], ['mr', '→', 'Sağ orta'], ['bl', '↙', 'Sol alt'], ['bc', '↓', 'Alt orta'], ['br', '↘', 'Sağ alt']];
 let editMode = false, selPart = '', drag = null;
-const movesOf = () => (S.moves[S.layout] ||= {});
+const movesOf = () => {
+  var _S$moves, _S$layout;
+  return (_S$moves = S.moves)[_S$layout = S.layout] || (_S$moves[_S$layout] = {});
+};
 const selItem = () => selPart.startsWith('fx:') ? S.items.find(i => i.id === selPart.slice(3)) || null : null;
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 function tagParts(p) {
@@ -748,7 +763,10 @@ function renderMoveBar() {
   const present = PARTS.filter(([id]) => posterEl.querySelector(`[data-part="${id}"]`));
   $('#partSel').innerHTML = '<option value="">— Afişte bir öğeye tıklayın —</option>'
     + present.map(([id, n]) => `<option value="${id}" ${id === selPart ? 'selected' : ''}>${n}${mv[id] ? ' (taşındı)' : ''}</option>`).join('')
-    + S.items.map(x => `<option value="fx:${x.id}" ${'fx:' + x.id === selPart ? 'selected' : ''}>➕ ${ITEM_TYPES[x.t]?.[1] || ''}${x.txt && x.t !== 'emoji' ? ': ' + esc(x.txt.slice(0, 18)) : ''}</option>`).join('');
+    + S.items.map(x => {
+    var _ITEM_TYPES$x$t;
+    return `<option value="fx:${x.id}" ${'fx:' + x.id === selPart ? 'selected' : ''}>➕ ${(((_ITEM_TYPES$x$t = ITEM_TYPES[x.t]) == null) ? void 0 : _ITEM_TYPES$x$t[1]) || ''}${x.txt && x.t !== 'emoji' ? ': ' + esc(x.txt.slice(0, 18)) : ''}</option>`;
+  }).join('');
   $('#anchors').innerHTML = ANCHORS.map(([k, a, t]) => `<button data-anchor="${k}" title="${t}" class="${!it && m.a === k ? 'on' : ''}" ${selPart ? '' : 'disabled'}>${a}</button>`).join('');
   $('#mbSize').textContent = '%' + Math.round((m.s || 1) * 100);
   document.querySelectorAll('#moveBar [data-need]').forEach(x => x.disabled = !selPart);
@@ -756,7 +774,8 @@ function renderMoveBar() {
   $('#fxRow').style.display = it ? '' : 'none';
   $('#mbHide').style.display = !selPart || HIDE[selPart] || selPart === 'icon' ? '' : 'none';
   if (it) {
-    $('#fxTxtWrap').style.display = ITEM_TYPES[it.t]?.[2] ? '' : 'none';
+    var _ITEM_TYPES$it$t;
+    $('#fxTxtWrap').style.display = ((_ITEM_TYPES$it$t = ITEM_TYPES[it.t]) != null) && _ITEM_TYPES$it$t[2] ? '' : 'none';
     if (document.activeElement !== $('#fxTxt')) $('#fxTxt').value = it.txt || '';
     $('#fxColor').innerHTML = FX_COLORS.map(([k, n]) => `<button data-fc="${k}" class="${(it.c || 'c2') === k ? 'on' : ''}" title="${n}"><i style="background:${fxColor(k, S)}"></i></button>`).join('');
     if (document.activeElement !== $('#fxRot')) $('#fxRot').value = it.r || 0;
@@ -796,7 +815,8 @@ posterEl.addEventListener('pointerdown', e => {
   const P = posterEl.getBoundingClientRect().width / posterEl.offsetWidth || 1, it = selItem();
   if (it) drag = { it, el, x0: it.x, y0: it.y, eff: P };
   else {
-    const m = movesOf()[selPart] ||= {};
+    var _movesOf, _selPart;
+    const m = (_movesOf = movesOf())[_selPart = selPart] || (_movesOf[_selPart] = {});
     drag = { m, x0: m.x || 0, y0: m.y || 0, eff: el.getBoundingClientRect().width / (el.offsetWidth * (m.s || 1)) || 1 };
   }
   Object.assign(drag, { P, sx: e.clientX, sy: e.clientY, moved: false });
@@ -808,7 +828,7 @@ posterEl.addEventListener('pointerdown', e => {
     const r = o.getBoundingClientRect(), l = (r.left - pr.left) / P, t = (r.top - pr.top) / P, w = r.width / P, h = r.height / P;
     drag.gx.push(l, l + w / 2, l + w); drag.gy.push(t, t + h / 2, t + h);
   });
-  try { posterEl.setPointerCapture(e.pointerId); } catch {}
+  try { posterEl.setPointerCapture(e.pointerId); } catch (_unused4) {}
   applyMoves(); renderMoveBar();
 });
 function setDrag(x, y) {
@@ -854,14 +874,18 @@ $('#moveBar').addEventListener('click', e => {
   const d = b.dataset, mv = movesOf(), it = selItem();
   if (d.anchor && it) placeItem(it, d.anchor);
   else if (d.anchor) mv[selPart] = { ...mv[selPart], a: d.anchor, x: 0, y: 0 };
-  else if (d.size) { const m = it || (mv[selPart] ||= {}); m.s = Math.min(3, Math.max(.3, Math.round(((m.s || 1) + +d.size) * 10) / 10)); }
+  else if (d.size) {
+    var _selPart2;
+    const m = it || ((mv[_selPart2 = selPart] || (mv[_selPart2] = {})));m.s = Math.min(3, Math.max(.3, Math.round(((m.s || 1) + +d.size) * 10) / 10));
+  }
   else if (d.fc && it) it.c = d.fc;
   else if (d.mb === 'dup' && it) { const c = { ...clone(it), id: newId(), x: it.x + 30, y: it.y + 30 }; S.items.push(c); selPart = 'fx:' + c.id; }
   else if (d.mb === 'del' && it) { S.items = S.items.filter(x => x !== it); selPart = ''; }
   else if (d.mb === 'free') {
-    const m = mv[selPart]; if (!m?.a) return OA.toast('Bu öğe zaten serbest');
-    const t = ($(`#poster [data-part="${selPart}"]`)?.style.translate || '0px').split(' ').map(parseFloat);
-    m.x = Math.round(t[0] || 0); m.y = Math.round(t[1] || 0); delete m.a;
+    var _$;
+    const m = mv[selPart];if (!((m != null) && m.a)) return OA.toast('Bu öğe zaten serbest');
+    const t = ((((_$ = $(`#poster [data-part="${selPart}"]`)) == null) ? void 0 : _$.style.translate) || '0px').split(' ').map(parseFloat);
+    m.x = Math.round(t[0] || 0);m.y = Math.round(t[1] || 0);delete m.a;
   }
   else if (d.mb === 'reset') delete mv[selPart];
   else if (d.mb === 'hide') {
@@ -886,21 +910,25 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   const k = e.shiftKey ? 10 : 2;
   if (it) { it.x += d[0] * k; it.y += d[1] * k; renderPoster(); }
-  else { const m = movesOf()[selPart] ||= {}; m.x = (m.x || 0) + d[0] * k; m.y = (m.y || 0) + d[1] * k; applyMoves(); }
+  else {
+    var _movesOf2, _selPart3;
+    const m = (_movesOf2 = movesOf())[_selPart3 = selPart] || (_movesOf2[_selPart3] = {});m.x = (m.x || 0) + d[0] * k;m.y = (m.y || 0) + d[1] * k;applyMoves();
+  }
   save();
 });
 
 // ---------------- Afiş üzerinde yazı düzenleme ----------------
 const EDITABLE = [['.p-title', 'title'], ['.p-sub', 'sub'], ['.p-text', 'text'], ['.p-kicker', 'kicker'], ['.p-callout', 'callout'], ['.p-org', 'org']];
 posterEl.addEventListener('dblclick', e => {
+  var _ITEM_TYPES$it$t2;
   let el = e.target.closest('.fx-t'), key = el ? 'fx:' + el.closest('[data-fx]').dataset.fx : '';
   if (!el) for (const [sel, f] of EDITABLE) { el = e.target.closest(sel); if (el) { key = f; break; } }
   if (!el || el.isContentEditable || (key === 'org' && !S.org && S.layout === 'gazete')) return;
   const it = key.startsWith('fx:') ? S.items.find(i => i.id === key.slice(3)) : null;
-  if (it && !ITEM_TYPES[it.t]?.[2]) return;
+  if (it && !(((_ITEM_TYPES$it$t2 = ITEM_TYPES[it.t]) != null) && _ITEM_TYPES$it$t2[2])) return;
   const raw = it ? it.txt || '' : S[key] || '';
-  el.textContent = raw; el.contentEditable = 'true'; el.classList.add('inline-edit'); el.focus();
-  const sel = getSelection(), rg = document.createRange(); rg.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(rg);
+  el.textContent = raw;el.contentEditable = 'true';el.classList.add('inline-edit');el.focus();
+  const sel = getSelection(), rg = document.createRange();rg.selectNodeContents(el);sel.removeAllRanges();sel.addRange(rg);
   let cancel = false;
   el.addEventListener('keydown', ev => {
     ev.stopPropagation();
@@ -922,7 +950,10 @@ $('#gallery').addEventListener('click', e => {
   const b = e.target.closest('[data-tpl]'); if (!b) return;
   const t = TEMPLATES.find(x => x.id === b.dataset.tpl);
   S = { ...S, ...clone(t.d), tpl: t.id, iconType: t.d.iconType || 'emoji', icon: t.d.icon || S.icon, moves: { ...S.moves, [t.d.layout]: undefined } };
-  if (!S.onlyDesign) { for (const [k, def] of Object.entries(CONTENT_KEYS)) S[k] = clone(t.c[k] ?? def); S.items = []; }
+  if (!S.onlyDesign) { for (const [k, def] of Object.entries(CONTENT_KEYS)) {
+    var _t$c$k;
+    S[k] = clone((_t$c$k = t.c[k]) != null ? _t$c$k : def);
+  } S.items = []; }
   lockColors(S);
   commit(true); OA.store.set(KEY, S); renderAll();
 });
@@ -953,7 +984,7 @@ form.addEventListener('click', e => {
   if (d.selitem) { editMode = true; selPart = 'fx:' + d.selitem; applyMoves(); renderMoveBar(); if (innerWidth < 1100) $('#stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
   if (d.delitem) { S.items = S.items.filter(i => i.id !== d.delitem); if (selPart === 'fx:' + d.delitem) selPart = ''; commit(true); save(); renderLists(); renderPoster(); return; }
   if (d.kurum === 'save') {
-    kurum = { org: S.org, logo: S.logo, contact: S.contact, sign: S.sign, c1: S.c1, c2: S.c2, lock: !!kurum?.lock };
+    kurum = { org: S.org, logo: S.logo, contact: S.contact, sign: S.sign, c1: S.c1, c2: S.c2, lock: !!((kurum != null) && kurum.lock) };
     OA.store.set(KURUM_KEY, kurum); OA.toast('🏫 Okul kimliği kaydedildi — yeni afişlerinize kendiliğinden gelecek'); renderForm(); return;
   }
   if (d.kurum === 'apply') { applyKurum(); OA.toast('Okul kimliği uygulandı'); }
@@ -995,7 +1026,7 @@ function action(a) {
   else if (a === 'randColor') { const p = PALETTES[Math.random() * PALETTES.length | 0]; Object.assign(S, { c1: p[1], c2: p[2], ink: p[3], paper: p[4] }); }
   else if (a === 'reseed') { S.seed = 1 + (Math.random() * 9999 | 0); if (S.deco === 'yok') S.deco = 'daire'; }
   else if (a === 'saveDesign') {
-    const name = prompt('Tasarıma bir ad verin:', `${LAYOUTS[S.layout]} ${S.saved.length + 1}`); if (!name?.trim()) return;
+    const name = prompt('Tasarıma bir ad verin:', `${LAYOUTS[S.layout]} ${S.saved.length + 1}`); if (!((name != null) && name.trim())) return;
     S.saved.push({ name: name.trim().slice(0, 24), c1: S.c1, c2: S.c2, d: designOf(S) }); OA.toast('⭐ Tasarım kaydedildi');
   }
   commit(true); save(); renderForm(); renderPoster();
@@ -1014,7 +1045,7 @@ $('#cutLines').onchange = e => { S.cutLines = e.target.checked; save(); };
 // ---------------- Baskı: boyut ve çoklu kopya ----------------
 const PRINT_SIZES = { a4: ['A4', 1], a3: ['A3', 1], a5: ['A5', 1], x2: ['A4', 2], x4: ['A4', 4] };
 const PAPER = { A3: [297, 420], A4: [210, 297], A5: [148, 210] };
-const sheet = document.createElement('div'); sheet.className = 'print-sheet'; document.body.appendChild(sheet);
+const sheet = document.createElement('div');sheet.className = 'print-sheet';document.body.appendChild(sheet);
 function buildSheet() {
   const [paper, n] = PRINT_SIZES[S.printSize] || PRINT_SIZES.a4, land = S.orient === 'landscape';
   // 2'li baskıda kâğıt afişin tersine döner: dikey afişler yan yana, yatay afişler alt alta
@@ -1041,5 +1072,10 @@ addEventListener('afterprint', () => { sheet.innerHTML = ''; });
 new ResizeObserver(fit).observe($('#stage'));
 
 renderAll();
-document.fonts?.ready.then(() => { fit(); autoFit($('#poster'), $('#fitNote')); applyMoves(); fitThumbs($('#gallery')); });
-document.fonts?.addEventListener('loadingdone', () => { fit(); autoFit($('#poster'), $('#fitNote')); applyMoves(); });
+((_document$fonts = document.fonts) == null) || _document$fonts.ready.then(
+  () => { fit(); autoFit($('#poster'), $('#fitNote')); applyMoves(); fitThumbs($('#gallery')); }
+);
+((_document$fonts2 = document.fonts) == null) ? void 0 : _document$fonts2.addEventListener(
+  'loadingdone',
+  () => { fit(); autoFit($('#poster'), $('#fitNote')); applyMoves(); }
+);

@@ -1,13 +1,16 @@
 // Okul Araçları — tüm sayfaların ortak yardımcıları
+// Eski tarayıcı desteği (ör. akıllı tahtalardaki eski Chromium/Firefox): eksik fonksiyonları tamamlar
+if (!Object.fromEntries) Object.fromEntries = function (it) { var o = {}; Array.from(it, function (kv) { o[kv[0]] = kv[1]; }); return o; };
+if (!Array.prototype.flatMap) Object.defineProperty(Array.prototype, 'flatMap', { configurable: true, writable: true, value: function (fn, t) { return [].concat.apply([], this.map(fn, t)); } });
 (function () {
   const store = {
     get(key, fallback) {
-      try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; }
+      try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch (_unused) { return fallback; }
     },
     // Depolama dolarsa (ör. büyük logo/fotoğraf) değişiklik sessizce kaybolmasın: kullanıcıyı bir kez uyarır
     set(key, val) {
       try { localStorage.setItem(key, JSON.stringify(val)); return true; }
-      catch {
+      catch (_unused2) {
         const now = Date.now();
         if (now - (store._warned || 0) > 15000) {
           store._warned = now;
@@ -22,7 +25,7 @@
   const saved = store.get('oa.theme', null);
   if (saved) document.documentElement.dataset.theme = saved;
 
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = s => String(s != null ? s : '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // Kısa bilgi balonu; ms ile süresi, action ({label, run}) ile bir düğme verilebilir
   function toast(msg, { ms = 2600, action } = {}) {
@@ -191,8 +194,11 @@
 
   let uidN = 0;
   const uid = () => Date.now().toString(36) + (uidN++).toString(36) + Math.random().toString(36).slice(2, 5);
-  const up = s => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr');
-  const initials = name => { const w = String(name).split(' ').filter(Boolean); return (w[0]?.[0] || '?') + (w.length > 1 ? w[w.length - 1][0] : ''); };
+  const up = s => String(s != null ? s : '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr');
+  const initials = name => {
+    var _w$;
+    const w = String(name).split(' ').filter(Boolean);return ((((_w$ = w[0]) == null) ? void 0 : _w$[0]) || '?') + (w.length > 1 ? w[w.length - 1][0] : '');
+  };
   const hue = name => [...String(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
   // Yerel tarih (YYYY-MM-DD). toISOString UTC verdiği için Türkiye'de gece 00-03 arası bir önceki günü yazar.
   const isoLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -223,9 +229,21 @@
       store.set(CL_KEY, d);
       return cls;
     },
-    remove(id) { const d = this.data(); d.list = d.list.filter(c => c.id !== id); if (d.active === id) d.active = d.list[0]?.id || null; store.set(CL_KEY, d); },
+    remove(id) {
+      var _d$list$;
+      const d = this.data();d.list = d.list.filter(c => c.id !== id);if (d.active === id) d.active = (((_d$list$ = d.list[0]) == null) ? void 0 : _d$list$.id) || null;store.set(CL_KEY, d);
+    },
     create(name, students = []) {
-      return this.save({ id: uid(), name: name || 'Yeni Sınıf', students: students.map(s => ({ id: uid(), no: String(s.no ?? '').trim(), name: up(s.name), cins: parseGender(s.cins) })).filter(s => s.name) });
+      return this.save({ id: uid(), name: name || 'Yeni Sınıf', students: students.map(s => {
+        var _s$no;
+
+        return ({
+          id: uid(),
+          no: String((_s$no = s.no) != null ? _s$no : '').trim(),
+          name: up(s.name),
+          cins: parseGender(s.cins)
+        });
+      }).filter(s => s.name) });
     }
   };
 
@@ -262,7 +280,7 @@
   // Excel satırlarında başlık, ad, soyad ve numara sütunlarını bulur (e-Okul: "Sıra No | Öğrenci No | Adı | Soyadı")
   function findStudentColumns(rows) {
     const isNum = v => v !== '' && v != null && !isNaN(+String(v).replace(',', '.'));
-    const low = r => r.map(x => String(x ?? '').toLocaleLowerCase('tr').trim());
+    const low = r => r.map(x => String(x != null ? x : '').toLocaleLowerCase('tr').trim());
     const NAME = /^(ad[ıi]?|ad[ıi]? ?soyad[ıi]?|ad[ıi]? ve soyad[ıi]?|isim|isim soyisim|öğrenci( ad[ıi]?)?|ogrenci( adi)?|öğrencinin ad[ıi]( soyad[ıi])?|name)$/;
     const hi = rows.slice(0, 8).findIndex(r => low(r).some(h => NAME.test(h) || /^soyad/.test(h)));
     const head = hi >= 0 ? low(rows[hi]) : [];
@@ -271,36 +289,60 @@
     // Cinsiyet sütunu: başlığından ya da (başlık yoksa) dolu hücrelerin hepsi K / E / Kız / Erkek olmasından anlaşılır
     let cinsCol = head.findIndex(h => /^(c[iı]ns[iı]yet[iı]?|k[ıi]z ?\/ ?erkek|erkek ?\/ ?k[ıi]z|k ?\/ ?e|e ?\/ ?k)$/.test(h));
     if (cinsCol < 0 && hi < 0) for (let k = 0; k < width && cinsCol < 0; k++) {
-      const v = data.map(r => String(r[k] ?? '').trim()).filter(Boolean);
+      const v = data.map(r => {
+        var _r$k;
+        return String((_r$k = r[k]) != null ? _r$k : '').trim();
+      }).filter(Boolean);
       if (v.length > data.length / 2 && v.every(parseGender)) cinsCol = k;
     }
     const surCol = head.findIndex(h => /^soyad[ıi]?$/.test(h));
     let nameCol = head.findIndex((h, i) => i !== surCol && NAME.test(h));
     if (nameCol < 0) for (let k = 0; k < width && nameCol < 0; k++)
-      if (k !== surCol && k !== cinsCol && data.filter(r => String(r[k] ?? '').trim() && !isNum(r[k])).length > data.length / 2) nameCol = k;
+      if (k !== surCol && k !== cinsCol && data.filter(r => {
+        var _r$k2;
+        return String((_r$k2 = r[k]) != null ? _r$k2 : '').trim() && !isNum(r[k]);
+      }).length > data.length / 2) nameCol = k;
     let noCol = head.findIndex(h => /^(no|numara|okul no|okul numaras[ıi]|öğrenci no|ogrenci no|öğrenci numaras[ıi])$/.test(h));
-    if (noCol < 0 && hi < 0 && nameCol > 0 && data.every(r => !String(r[nameCol - 1] ?? '').trim() || isNum(r[nameCol - 1]))) noCol = nameCol - 1;
+    if (noCol < 0 && hi < 0 && nameCol > 0 && data.every(r => {
+      var _r;
+      return !String((_r = r[nameCol - 1]) != null ? _r : '').trim() || isNum(r[nameCol - 1]);
+    })) noCol = nameCol - 1;
     return { hi, head, data, nameCol, surCol, noCol, cinsCol, isNum,
-      student: r => ({ cins: cinsCol >= 0 ? parseGender(r[cinsCol]) : '', no: noCol >= 0 ? String(r[noCol] ?? '').trim() : '', name: [r[nameCol], surCol >= 0 ? r[surCol] : ''].map(x => String(x ?? '').trim()).filter(Boolean).join(' ') }) };
+      student: r => {
+        var _r$noCol;
+
+        return ({
+          cins: cinsCol >= 0 ? parseGender(r[cinsCol]) : '',
+          no: noCol >= 0 ? String((_r$noCol = r[noCol]) != null ? _r$noCol : '').trim() : '',
+          name: [r[nameCol], surCol >= 0 ? r[surCol] : ''].map(x => String(x != null ? x : '').trim()).filter(Boolean).join(' ')
+        });
+      } };
   }
   // Satırları listeye ekler. Aynı ad + aynı numara tekrar sayılıp atlanır; aynı adlı ama farklı numaralı
   // öğrenciler (ör. iki "AYŞE YILMAZ") ayrı eklenir. Numarası ya da cinsiyeti boş kayıtlı öğrenciye bu bilgi gelirse tamamlanır.
   function mergeStudents(list, rows, make = (no, name) => ({ id: uid(), no, name })) {
     let added = 0, dup = 0, bad = 0, filled = 0, gendered = 0;
     for (const r of rows) {
-      const name = up(r.name), no = String(r.no ?? '').trim(), cins = parseGender(r.cins);
+      var _r$no;
+      const name = up(r.name), no = String((_r$no = r.no) != null ? _r$no : '').trim(), cins = parseGender(r.cins);
       if (!name || /^\d+$/.test(name)) { bad++; continue; }
       const same = list.filter(s => up(s.name) === name);
-      const twin = same.find(s => String(s.no ?? '').trim() === no) || (!no && same[0]);
+      const twin = same.find(s => {
+        var _s$no2;
+        return String((_s$no2 = s.no) != null ? _s$no2 : '').trim() === no;
+      }) || (!no && same[0]);
       if (twin) {
         if (r.sid && !twin.sid) twin.sid = r.sid;
         if (cins && !twin.cins) { twin.cins = cins; gendered++; } else dup++;
         continue;
       }
-      const blank = same.find(s => !String(s.no ?? '').trim());
+      const blank = same.find(s => {
+        var _s$no3;
+        return !String((_s$no3 = s.no) != null ? _s$no3 : '').trim();
+      });
       if (blank) { blank.no = no; if (cins && !blank.cins) blank.cins = cins; if (r.sid && !blank.sid) blank.sid = r.sid; filled++; continue; }
-      const s = make(no, name); if (r.sid) s.sid = r.sid; if (cins) s.cins = cins;
-      list.push(s); added++;
+      const s = make(no, name);if (r.sid) s.sid = r.sid;if (cins) s.cins = cins;
+      list.push(s);added++;
     }
     const msg = `${added} öğrenci eklendi` + (filled ? `, ${filled} numarası tamamlandı` : '') + (gendered ? `, ${gendered} öğrencinin kız/erkek bilgisi tamamlandı` : '') +
       (dup ? `, ${dup} tekrar atlandı (aynı ad ve numara)` : '') + (bad ? `, ${bad} satır okunamadı` : '');
@@ -379,7 +421,7 @@
   // Tüm araç verileri tarayıcıda durduğu için tek bir .json dosyasına alınıp başka cihaza taşınabilir
   const isOurKey = k => k.startsWith('oa.') || k === 'siraAyarlama.v1';
   const backup = {
-    keys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isOurKey(k) && k !== 'oa.lastBackup') out.push(k); } } catch {} return out; },
+    keys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isOurKey(k) && k !== 'oa.lastBackup') out.push(k); } } catch (_unused3) {} return out; },
     hasData() { return this.keys().some(k => !k.startsWith('oa.welcome.') && k !== 'oa.theme' && k !== 'oa.home.role'); },
     last() { return store.get('oa.lastBackup', null); },
     download(name = 'yedek', quiet = false) {
@@ -400,13 +442,13 @@
       if (file.size > 20 * 1024 * 1024) return fail('Dosya çok büyük (20 MB üstü). Okul Araçları yedek dosyaları genellikle 1 MB’tan küçüktür.');
       let json;
       try { json = JSON.parse(await file.text()); }
-      catch { return fail('Dosya okunamadı. Adı "okul-araclari-yedek-….json" olan, 💾 Yedek al ile indirdiğiniz dosyayı seçin.'); }
-      const data = json?.data;
-      if (json?.app !== 'okul-araclari' || !data || typeof data !== 'object' || Array.isArray(data))
+      catch (_unused4) { return fail('Dosya okunamadı. Adı "okul-araclari-yedek-….json" olan, 💾 Yedek al ile indirdiğiniz dosyayı seçin.'); }
+      const data = (json == null) ? void 0 : json.data;
+      if (((json == null) ? void 0 : json.app) !== 'okul-araclari' || !data || typeof data !== 'object' || Array.isArray(data))
         return fail('Bu bir Okul Araçları yedek dosyası değil. 💾 Yedek al ile indirdiğiniz .json dosyasını seçin.');
       // Yalnızca bizim anahtarlarımız; her değer geçerli JSON metni olmalı (bozuk değer aracı çökertmesin)
       const keys = Object.keys(data).filter(k => isOurKey(k) && k !== 'oa.lastBackup');
-      const bad = keys.filter(k => { if (typeof data[k] !== 'string') return true; try { JSON.parse(data[k]); return false; } catch { return true; } });
+      const bad = keys.filter(k => { if (typeof data[k] !== 'string') return true; try { JSON.parse(data[k]); return false; } catch (_unused5) { return true; } });
       const good = keys.filter(k => !bad.includes(k));
       if (!good.length) return fail('Yedek dosyasında yüklenebilecek veri bulunamadı.');
       const d = json.date ? new Date(json.date) : null;
@@ -417,8 +459,8 @@
       if (this.hasData()) this.download('yuklemeden-once', true);
       const prev = Object.fromEntries(good.map(k => [k, localStorage.getItem(k)]));
       try { for (const k of good) localStorage.setItem(k, data[k]); }
-      catch {
-        for (const k of good) { try { prev[k] == null ? localStorage.removeItem(k) : localStorage.setItem(k, prev[k]); } catch {} }
+      catch (_unused6) {
+        for (const k of good) { try { prev[k] == null ? localStorage.removeItem(k) : localStorage.setItem(k, prev[k]); } catch (_unused7) {} }
         return fail('Yedek yüklenemedi: tarayıcı depolaması dolu ya da kapalı. Hiçbir veri değiştirilmedi.');
       }
       toast(`Yedek yüklendi (${good.length} kayıt) ✔`);
@@ -428,7 +470,7 @@
     pickAndRestore() {
       const inp = document.createElement('input');
       inp.type = 'file'; inp.accept = '.json,application/json';
-      inp.onchange = async () => { if (inp.files[0] && await backup.restore(inp.files[0])) setTimeout(() => location.reload(), 900); };
+      inp.onchange = async () => { if (inp.files[0] && (await backup.restore(inp.files[0]))) setTimeout(() => location.reload(), 900); };
       inp.click();
     }
   };

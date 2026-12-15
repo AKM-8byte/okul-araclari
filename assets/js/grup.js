@@ -1,3 +1,4 @@
+var _OA$classes$active, _OA$classes$active2;
 // grup sayfasının kodu (CSP için satır içi script yerine ayrı dosya)
 OA.topbar({
   emoji: '👥', title: 'Grup Oluşturucu',
@@ -19,19 +20,23 @@ const $ = s => document.querySelector(s);
 const esc = OA.esc;
 const COLORS = ['#f97316', '#3b82f6', '#10b981', '#a855f7', '#ef4444', '#0ea5e9', '#eab308', '#ec4899', '#14b8a6', '#6366f1', '#84cc16', '#f43f5e'];
 const FUN = [['🦁', 'Aslanlar'], ['🦅', 'Kartallar'], ['🐬', 'Yunuslar'], ['🐯', 'Kaplanlar'], ['🦉', 'Baykuşlar'], ['🐼', 'Pandalar'], ['🦊', 'Tilkiler'], ['🐧', 'Penguenler'], ['🦒', 'Zürafalar'], ['🐢', 'Kaplumbağalar'], ['🐝', 'Arılar'], ['🦋', 'Kelebekler']];
-let S = { classId: OA.classes.active()?.id || '__manual', manual: '', mode: 'count', num: 4, fun: true, leader: true, splitTalk: false, absent: {}, pairs: [], groups: [], ...OA.store.get(KEY, {}) };
+let S = { classId: (((_OA$classes$active = OA.classes.active()) == null) ? void 0 : _OA$classes$active.id) || '__manual', manual: '', mode: 'count', num: 4, fun: true, leader: true, splitTalk: false, absent: {}, pairs: [], groups: [], ...OA.store.get(KEY, {}) };
 // Silinmiş bir sınıf seçili kaldıysa etkin / ilk sınıfa geçilir (yoksa liste boş görünürdü)
-if (S.classId !== '__manual' && !OA.classes.get(S.classId)) S.classId = OA.classes.active()?.id || '__manual';
+if (S.classId !== '__manual' && !OA.classes.get(S.classId)) S.classId = (((_OA$classes$active2 = OA.classes.active()) == null) ? void 0 : _OA$classes$active2.id) || '__manual';
 // "Gelmedi" işaretleri yalnızca o gün için geçerlidir; ertesi gün herkes yeniden havuzdadır
 if (S.absentDay !== OA.today()) { S.absent = {}; S.absentDay = OA.today(); }
 const save = () => OA.store.set(KEY, S);
 
 function students() {
+  var _OA$classes$get;
   if (S.classId === '__manual') return S.manual.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map((name, i) => ({ id: 'm' + i + name, name }));
-  return OA.classes.get(S.classId)?.students || [];
+  return (((_OA$classes$get = OA.classes.get(S.classId)) == null) ? void 0 : _OA$classes$get.students) || [];
 }
 const byId = () => Object.fromEntries(students().map(s => [s.id, s]));
-const talkers = () => new Set((OA.store.get('siraAyarlama.v1', null)?.students || []).filter(s => s.talk).map(s => OA.up(s.name)));
+const talkers = () => {
+  var _OA$store$get;
+  return new Set(((((_OA$store$get = OA.store.get('siraAyarlama.v1', null)) == null) ? void 0 : _OA$store$get.students) || []).filter(s => s.talk).map(s => OA.up(s.name)));
+};
 
 // ---------- Kenar çubuğu ----------
 function renderSide() {
@@ -90,8 +95,9 @@ function make() {
 }
 
 function renderGroups() {
+  var _OA$classes$get2;
   const map = byId();
-  $('#printHead').textContent = `${S.classId === '__manual' ? '' : (OA.classes.get(S.classId)?.name || '') + ' · '}Gruplar`;
+  $('#printHead').textContent = `${S.classId === '__manual' ? '' : ((((_OA$classes$get2 = OA.classes.get(S.classId)) == null) ? void 0 : _OA$classes$get2.name) || '') + ' · '}Gruplar`;
   if (!S.groups.length) {
     $('#groups').innerHTML = '<div class="empty"><div class="big">👥</div>Ayarları yapıp "Grupları Oluştur"a basın.</div>';
     return;
@@ -154,9 +160,12 @@ $('#btnCopy').onclick = async () => {
   if (!S.groups.length) return OA.toast('Önce grupları oluşturun');
   const map = byId();
   const txt = S.groups.map(g => `${g.emoji ? g.emoji + ' ' : ''}${g.name}\n` + g.members.filter(id => map[id]).map(id => `- ${map[id].name}${g.leader === id ? ' ⭐' : ''}`).join('\n')).join('\n\n');
-  try { await navigator.clipboard.writeText(txt); OA.toast('Gruplar panoya kopyalandı'); } catch { OA.toast('Kopyalanamadı'); }
+  try { await navigator.clipboard.writeText(txt); OA.toast('Gruplar panoya kopyalandı'); } catch (_unused) { OA.toast('Kopyalanamadı'); }
 };
-$('#btnFull').onclick = () => { const w = $('#groupsWrap'); document.fullscreenElement ? document.exitFullscreen() : w.requestFullscreen?.(); };
+$('#btnFull').onclick = () => {
+  var _w$requestFullscreen;
+  const w = $('#groupsWrap');document.fullscreenElement ? document.exitFullscreen() : ((_w$requestFullscreen = w.requestFullscreen) == null) ? void 0 : _w$requestFullscreen.call(w);
+};
 $('#btnPrint').onclick = () => window.print();
 
-renderSide(); renderGroups();
+renderSide();renderGroups();

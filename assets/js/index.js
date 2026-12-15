@@ -43,6 +43,7 @@ const card = t => `
   </a>`;
 
 function render() {
+  var _$;
   const q = norm($('#q').value.trim());
   const list = TOOLS.filter(t => (!role || t.roles.includes(role)) && (!q || norm(t.title + ' ' + t.desc).includes(q)));
   $('#tools').innerHTML = list.length ? Object.entries(GROUPS).map(([g, G]) => {
@@ -54,7 +55,10 @@ function render() {
   const hidden = TOOLS.length - TOOLS.filter(t => !role || t.roles.includes(role)).length;
   $('#filterNote').innerHTML = role && hidden ? `<span>${ROLE[role]} araçları gösteriliyor; ${hidden} araç gizli.</span> <button class="btn sm" id="clearRole">Tümünü göster</button>` : '';
   $('#filterNote').hidden = !(role && hidden);
-  $('#clearRole')?.addEventListener('click', () => { role = ''; OA.store.set('oa.home.role', role); render(); });
+  ((_$ = $('#clearRole')) == null) || _$.addEventListener(
+    'click',
+    () => { role = ''; OA.store.set('oa.home.role', role); render(); }
+  );
 }
 
 // Son kullanılan araçlar: tek tıkla geri dönmek için

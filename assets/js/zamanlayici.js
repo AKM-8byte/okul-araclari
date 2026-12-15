@@ -40,7 +40,7 @@ function beep(freq, dur, vol = .15) {
     o.type = 'sine'; o.frequency.value = freq; g.gain.value = vol;
     g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur);
     o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
-  } catch {}
+  } catch (_unused) {}
 }
 const alarm = () => { for (let r = 0; r < 3; r++) [0, 1, 2].forEach(i => setTimeout(() => beep(i % 2 ? 660 : 990, .25), r * 900 + i * 220)); };
 
@@ -91,7 +91,7 @@ function reset() {
 function toggle() {
   if (S.mode === 'down' && base <= 0) reset();
   if (running) { base = now(); running = false; cancelAnimationFrame(raf); }
-  else { try { ac = ac || new AudioContext(); ac.resume(); } catch {} startedAt = Date.now(); running = true; }
+  else { try { ac = ac || new AudioContext(); ac.resume(); } catch (_unused2) {} startedAt = Date.now(); running = true; }
   $('#timer').classList.remove('done');
   saveRun(); updateBtns(); draw();
 }
@@ -106,7 +106,10 @@ const confirmReset = () => !running || confirm('Çalışan sayaç sıfırlansın
 $('#btnPlus').onclick = () => { if (running) base += 60000; else base = Math.max(0, base) + 60000; if (base / 1000 > S.dur) S.dur = Math.ceil(base / 1000); $('#timer').classList.remove('done'); alarmed = false; saveRun(); draw(); updateBtns(); };
 $('#btnLap').onclick = () => { if (running) { laps.push(now()); updateBtns(); } };
 $('#btnSound').onclick = () => { S.sound = !S.sound; save(); updateBtns(); };
-$('#btnFull').onclick = () => { document.fullscreenElement ? document.exitFullscreen() : $('#timer').requestFullscreen?.(); };
+$('#btnFull').onclick = () => {
+  var _$$requestFullscreen, _$;
+  document.fullscreenElement ? document.exitFullscreen() : ((_$$requestFullscreen = (_$ = $('#timer')).requestFullscreen) == null) ? void 0 : _$$requestFullscreen.call(_$);
+};
 $('#label').value = S.label;
 $('#label').addEventListener('input', e => { S.label = e.target.value; save(); });
 $('#modeSeg').addEventListener('click', e => {
@@ -118,7 +121,10 @@ $('#modeSeg').addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
   // Odaktaki düğme bırakılır; yoksa boşluk hem kısayolu hem düğmeyi tetikleyip iki kez çalışırdı
-  if (e.code === 'Space') { e.preventDefault(); document.activeElement.blur?.(); toggle(); }
+  if (e.code === 'Space') {
+    var _document$activeEleme, _document$activeEleme2;
+    e.preventDefault();((_document$activeEleme = (_document$activeEleme2 = document.activeElement).blur) == null) || _document$activeEleme.call(_document$activeEleme2);toggle();
+  }
   else if ((e.key === 'r' || e.key === 'R') && confirmReset()) reset();
   else if (e.key === 'f' || e.key === 'F') $('#btnFull').click();
 });

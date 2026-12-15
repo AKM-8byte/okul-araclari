@@ -1,3 +1,4 @@
+var _C$active;
 // siniflar sayfasının kodu (CSP için satır içi script yerine ayrı dosya)
 OA.topbar({
   emoji: '📚', title: 'Sınıflarım',
@@ -15,7 +16,7 @@ OA.topbar({
 
 const $ = s => document.querySelector(s);
 const esc = OA.esc, toast = OA.toast, C = OA.classes;
-let sel = C.active()?.id || null;
+let sel = (((_C$active = C.active()) == null) ? void 0 : _C$active.id) || null;
 let sortBy = '';
 
 // Kız / Erkek düğmeleri; seçili olana tekrar basmak bilgiyi temizler
@@ -86,12 +87,13 @@ function addTo(c, rows) {
 }
 
 function bindEditor(c) {
+  var _$, _$2;
   $('#cname').addEventListener('input', e => { c.name = e.target.value; C.save(c); renderList(); });
-  $('#editor tbody')?.addEventListener('input', e => {
+  ((_$ = $('#editor tbody')) == null) || _$.addEventListener('input', e => {
     const tr = e.target.closest('tr'), s = c.students.find(x => x.id === tr.dataset.id);
     s[e.target.dataset.f] = e.target.value; C.save(c);
   });
-  $('#editor tbody')?.addEventListener('change', e => {
+  ((_$2 = $('#editor tbody')) == null) || _$2.addEventListener('change', e => {
     if (e.target.dataset.f !== 'name') return;
     const s = c.students.find(x => x.id === e.target.closest('tr').dataset.id);
     s.name = e.target.value = OA.up(e.target.value); C.save(c);
@@ -111,8 +113,9 @@ function bindEditor(c) {
     } else if (b.dataset.sort) { sortBy = sortBy === b.dataset.sort ? '' : b.dataset.sort; renderEditor(); }
   };
   const addOne = () => {
+    var _$3;
     if (!$('#newName').value.trim()) return;
-    const res = addTo(c, [{ no: $('#newNo').value, name: $('#newName').value, cins: $('#newG .on')?.dataset.g }]);
+    const res = addTo(c, [{ no: $('#newNo').value, name: $('#newName').value, cins: ((_$3 = $('#newG .on')) == null) ? void 0 : _$3.dataset.g }]);
     if (res.dup) toast('Bu ad ve numarayla kayıtlı bir öğrenci zaten var. Aynı adlı başka bir öğrenciyse numarasını yazın.', { ms: 5000 });
     $('#newNo').focus();
   };
@@ -120,8 +123,9 @@ function bindEditor(c) {
   $('#newName').addEventListener('keydown', e => { if (e.key === 'Enter') addOne(); });
   $('#newNo').addEventListener('keydown', e => { if (e.key === 'Enter') $('#newName').focus(); });
   $('#btnDel').onclick = () => {
+    var _C$active2;
     if (!confirm(`"${c.name}" sınıfı ve tüm öğrenci listesi silinsin mi?`)) return;
-    C.remove(c.id); sel = C.active()?.id || null; renderAll();
+    C.remove(c.id);sel = (((_C$active2 = C.active()) == null) ? void 0 : _C$active2.id) || null;renderAll();
   };
   $('#btnPaste').onclick = () => pasteDialog(c);
   $('#btnFrom').onclick = () => fromTools(c);
@@ -155,8 +159,9 @@ function pasteDialog(c) {
 }
 
 function fromTools(c) {
-  const sira = OA.store.get('siraAyarlama.v1', null)?.students || [];
-  const not = OA.store.get('oa.notCizelgesi', null)?.students || [];
+  var _OA$store$get, _OA$store$get2;
+  const sira = (((_OA$store$get = OA.store.get('siraAyarlama.v1', null)) == null) ? void 0 : _OA$store$get.students) || [];
+  const not = (((_OA$store$get2 = OA.store.get('oa.notCizelgesi', null)) == null) ? void 0 : _OA$store$get2.students) || [];
   if (!sira.length && !not.length) return toast('Diğer araçlarda kayıtlı öğrenci bulunamadı');
   const res = addTo(c, [...not.map(s => ({ no: s.no, name: s.name })), ...sira.map(s => ({ name: s.name, cins: s.cins }))]);
   toast(`${res.msg} (Sınıf Oturma Düzeni ve Not Çizelgesi'nden)`, { ms: 5000 });

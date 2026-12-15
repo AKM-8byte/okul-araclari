@@ -41,13 +41,20 @@ const pastOf = id => S.gecmis[id] || 0;
 
 function renderSide() {
   const c = counts();
-  $('#tlist').innerHTML = S.teachers.map(t => `
+  $('#tlist').innerHTML = S.teachers.map(t => {
+    var _t$max;
+
+    return `
     <div class="tch" data-id="${t.id}">
       <div><input value="${esc(t.name)}" data-f="name" placeholder="Ad Soyad"><input class="b" value="${esc(t.brans || '')}" data-f="brans" placeholder="Branş"></div>
       <div><div class="cnt" title="${S.hafta ? `Önceki ${S.hafta} haftada ${pastOf(t.id)} nöbet` : ''}">${c[t.id] || 0} nöbet${S.hafta ? ` <small>(önceki: ${pastOf(t.id)})</small>` : ''}</div><button class="x" data-del title="Sil">✕</button></div>
-      <div class="offs"><span>Müsait değil:</span>${SHORT.slice(0, S.days).map((d, i) => `<button class="${t.off?.includes(i) ? 'off' : ''}" data-off="${i}" aria-pressed="${!!t.off?.includes(i)}">${d}</button>`).join('')}
-        <label class="maxw" title="Yarı zamanlı ya da az nöbet tutması gereken öğretmen için haftalık üst sınır (boş: sınırsız)">en çok <input type="number" min="0" max="6" value="${t.max ?? ''}" data-f="max" aria-label="Haftada en çok nöbet"></label></div>
-    </div>`).join('') || '<div class="small">Henüz öğretmen eklenmedi.</div>';
+      <div class="offs"><span>Müsait değil:</span>${SHORT.slice(0, S.days).map((d, i) => {
+      var _t$off, _t$off2;
+      return `<button class="${((_t$off = t.off) != null) && _t$off.includes(i) ? 'off' : ''}" data-off="${i}" aria-pressed="${!!(((_t$off2 = t.off) != null) && _t$off2.includes(i))}">${d}</button>`;
+    }).join('')}
+        <label class="maxw" title="Yarı zamanlı ya da az nöbet tutması gereken öğretmen için haftalık üst sınır (boş: sınırsız)">en çok <input type="number" min="0" max="6" value="${(_t$max = t.max) != null ? _t$max : ''}" data-f="max" aria-label="Haftada en çok nöbet"></label></div>
+    </div>`;
+  }).join('') || '<div class="small">Henüz öğretmen eklenmedi.</div>';
   $('#places').innerHTML = S.places.map(p => `
     <div class="row" data-pid="${p.id}"><input class="input" value="${esc(p.name)}" data-pf="name"><input class="input num" type="number" min="1" max="4" value="${p.n}" data-pf="n" title="Bu yerde kaç öğretmen"><button class="x" data-pdel title="Sil">✕</button></div>`).join('');
   document.querySelectorAll('#daysSeg button').forEach(b => b.classList.toggle('on', +b.dataset.v === +S.days));
@@ -62,8 +69,9 @@ function renderPlan() {
     const dayIds = S.places.flatMap(p => Array.from({ length: p.n }, (_, i) => S.plan[slotKey(d, p.id, i)])).filter(Boolean);
     html += `<tr><th class="day">${DAYS[d]}</th>`;
     for (const p of S.places) for (let i = 0; i < p.n; i++) {
+      var _t$off3;
       const id = S.plan[slotKey(d, p.id, i)], t = tById(id);
-      const conf = t && (t.off?.includes(d) || dayIds.filter(x => x === id).length > 1);
+      const conf = t && ((((_t$off3 = t.off) == null) ? void 0 : _t$off3.includes(d)) || dayIds.filter(x => x === id).length > 1);
       html += `<td class="${conf ? 'conf' : ''}" title="${conf ? 'Bu öğretmen bu gün müsait değil ya da aynı gün iki yerde' : ''}"><select class="${id ? '' : 'empty'}" data-slot="${slotKey(d, p.id, i)}">${opts(id)}</select></td>`;
     }
     if (S.yrd) html += `<td class="yrd"><input data-yrd="${d}" value="${esc(S.yrdNames[d] || '')}" placeholder="Ad soyad"></td>`;
@@ -89,7 +97,10 @@ function distribute() {
     const usedToday = new Set(Object.entries(plan).filter(([k]) => +k.split('|')[0] === d).map(([, v]) => v));
     // Önce karıştırılır, sonra kararlı sıralama: eşitlikte sıra rastgele kalır (karşılaştırmada Math.random tutarsız sonuç verir).
     // Sıra: bu hafta az nöbeti olan → önceki haftalarda az nöbet tutan → bu yerde az bulunan. Haftalık üst sınır aşılmaz.
-    const cand = OA.shuffle(active.filter(t => !t.off?.includes(d) && !usedToday.has(t.id) && (t.max == null || t.max === '' || (c[t.id] || 0) < +t.max)))
+    const cand = OA.shuffle(active.filter(t => {
+      var _t$off4;
+      return !(((_t$off4 = t.off) != null) && _t$off4.includes(d)) && !usedToday.has(t.id) && (t.max == null || t.max === '' || (c[t.id] || 0) < +t.max);
+    }))
       .sort((a, b) => (c[a.id] || 0) - (c[b.id] || 0) || pastOf(a.id) - pastOf(b.id) || (placeCount[a.id + pid] || 0) - (placeCount[b.id + pid] || 0));
     const t = cand[0];
     if (!t) { empty++; continue; }
@@ -183,18 +194,22 @@ $('#btnHistReset').onclick = () => {
 };
 // Ders Programı'ndaki öğretmenler tek tıkla nöbet listesine alınır
 $('#btnFromDP').onclick = () => {
-  const dp = OA.store.get('oa.dersDagitim', null)?.teachers || [];
+  var _OA$store$get;
+  const dp = (((_OA$store$get = OA.store.get('oa.dersDagitim', null)) == null) ? void 0 : _OA$store$get.teachers) || [];
   if (!dp.length) return OA.toast("Ders Programı'nda kayıtlı öğretmen yok");
   const have = new Set(S.teachers.map(t => OA.up(t.name)));
   let n = 0;
   for (const t of dp) { if (!t.name || have.has(OA.up(t.name))) continue; have.add(OA.up(t.name)); S.teachers.push({ id: OA.uid(), name: t.name, brans: t.branch || '', off: [] }); n++; }
-  save(); renderAll(); OA.toast(`${n} öğretmen eklendi (Ders Programı'ndan)`);
+  save();renderAll();OA.toast(`${n} öğretmen eklendi (Ders Programı'ndan)`);
 };
 
 $('#btnPrint').onclick = () => {
   let rows = '';
   for (let d = 0; d < S.days; d++) {
-    rows += `<tr><td class="d">${DAYS[d]}</td>${S.places.map(p => `<td>${Array.from({ length: p.n }, (_, i) => esc(tById(S.plan[slotKey(d, p.id, i)])?.name || '')).filter(Boolean).join('<br>')}</td>`).join('')}${S.yrd ? `<td>${esc(S.yrdNames[d] || '')}</td>` : ''}</tr>`;
+    rows += `<tr><td class="d">${DAYS[d]}</td>${S.places.map(p => `<td>${Array.from({ length: p.n }, (_, i) => {
+      var _tById;
+      return esc((((_tById = tById(S.plan[slotKey(d, p.id, i)])) == null) ? void 0 : _tById.name) || '');
+    }).filter(Boolean).join('<br>')}</td>`).join('')}${S.yrd ? `<td>${esc(S.yrdNames[d] || '')}</td>` : ''}</tr>`;
   }
   OA.renderPaper(null, `
     <div class="paper ${S.places.length > 4 ? 'land' : ''}">

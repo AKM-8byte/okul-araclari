@@ -1,3 +1,4 @@
+var _OA$classes$active, _OA$classes$active2;
 // secici sayfasının kodu (CSP için satır içi script yerine ayrı dosya)
 OA.topbar({
   emoji: '🎲', title: 'Rastgele Öğrenci Seçici',
@@ -17,17 +18,18 @@ OA.topbar({
 const KEY = 'oa.secici';
 const $ = s => document.querySelector(s);
 const esc = OA.esc;
-let S = { classId: OA.classes.active()?.id || '__manual', manual: '', count: 1, noRepeat: true, sound: true, absent: {}, picked: [], history: [], ...OA.store.get(KEY, {}) };
+let S = { classId: (((_OA$classes$active = OA.classes.active()) == null) ? void 0 : _OA$classes$active.id) || '__manual', manual: '', count: 1, noRepeat: true, sound: true, absent: {}, picked: [], history: [], ...OA.store.get(KEY, {}) };
 // Silinmiş bir sınıf seçili kaldıysa etkin / ilk sınıfa geçilir (yoksa liste boş görünürdü)
-if (S.classId !== '__manual' && !OA.classes.get(S.classId)) S.classId = OA.classes.active()?.id || '__manual';
+if (S.classId !== '__manual' && !OA.classes.get(S.classId)) S.classId = (((_OA$classes$active2 = OA.classes.active()) == null) ? void 0 : _OA$classes$active2.id) || '__manual';
 // "Gelmedi" işaretleri yalnızca o gün için geçerlidir; ertesi gün herkes yeniden havuzdadır
 if (S.absentDay !== OA.today()) { S.absent = {}; S.absentDay = OA.today(); }
 const save = () => OA.store.set(KEY, S);
 let rolling = false;
 
 function students() {
+  var _OA$classes$get;
   if (S.classId === '__manual') return S.manual.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map((name, i) => ({ id: 'm' + i + name, name, no: '' }));
-  return OA.classes.get(S.classId)?.students || [];
+  return (((_OA$classes$get = OA.classes.get(S.classId)) == null) ? void 0 : _OA$classes$get.students) || [];
 }
 const pool = () => {
   const present = students().filter(s => !S.absent[s.id]);
@@ -65,7 +67,7 @@ function beep(freq, dur, type = 'square', vol = .04) {
     o.type = type; o.frequency.value = freq; g.gain.value = vol;
     g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur);
     o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
-  } catch {}
+  } catch (_unused) {}
 }
 const chime = () => { [660, 880, 1320].forEach((f, i) => setTimeout(() => beep(f, .35, 'sine', .12), i * 120)); };
 
@@ -113,7 +115,10 @@ function go() {
 $('#btnGo').onclick = go;
 document.addEventListener('keydown', e => {
   // Boşluk: odak bir düğmedeyse de (ör. "Tam ekran" tıklandıktan sonra) seçim yapılır; yazı kutularında yazı yazılır
-  if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); document.activeElement.blur?.(); go(); }
+  if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+    var _document$activeEleme, _document$activeEleme2;
+    e.preventDefault();((_document$activeEleme = (_document$activeEleme2 = document.activeElement).blur) == null) || _document$activeEleme.call(_document$activeEleme2);go();
+  }
 });
 $('#cls').addEventListener('change', e => {
   if (e.target.value === '__manage') return;
@@ -134,8 +139,9 @@ $('#chips').addEventListener('click', e => {
 $('#btnReset').onclick = () => { S.picked = []; save(); renderSide(); $('#display').innerHTML = '<div class="idle"><b>🎲</b>Liste sıfırlandı. Hazır!</div>'; };
 $('#btnClearHist').onclick = () => { S.history = []; save(); renderSide(); };
 $('#btnFull').onclick = () => {
+  var _st$requestFullscreen;
   const st = $('#stage');
-  document.fullscreenElement ? document.exitFullscreen() : st.requestFullscreen?.();
+  document.fullscreenElement ? document.exitFullscreen() : ((_st$requestFullscreen = st.requestFullscreen) == null) ? void 0 : _st$requestFullscreen.call(st);
 };
 
-renderControls(); renderSide();
+renderControls();renderSide();

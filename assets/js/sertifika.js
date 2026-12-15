@@ -1,3 +1,4 @@
+var _OA$classes$active;
 // sertifika sayfasının kodu (CSP için satır içi script yerine ayrı dosya)
 OA.topbar({
   emoji: '🏅', title: 'Belge ve Sertifika',
@@ -30,7 +31,7 @@ const EMOJIS = ['🏆', '🥇', '🥈', '🥉', '⭐', '🎖️', '🏅', '📚'
 let S = {
   type: 'tesekkur', design: 'klasik', accent: '#b8860b', emoji: '', mode: 'tek', okul: '', title: TYPES.tesekkur[2], sub: 'Sayın', text: TYPES.tesekkur[3],
   derece: 'Birincilik', tarih: OA.today(), s1n: '', s1t: 'Sınıf Öğretmeni', s2n: '', s2t: 'Okul Müdürü',
-  tekAd: '', tekSinif: '', classId: OA.classes.active()?.id || '', off: {}, manual: '', page: 0,
+  tekAd: '', tekSinif: '', classId: (((_OA$classes$active = OA.classes.active()) == null) ? void 0 : _OA$classes$active.id) || '', off: {}, manual: '', page: 0,
   ...OA.store.get(KEY, {})
 };
 OA.freshDate(S);
@@ -41,7 +42,7 @@ const save = () => OA.store.set(KEY, S);
 function people() {
   if (S.mode === 'tek') return [{ name: S.tekAd, cls: S.tekSinif }];
   const c = OA.classes.get(S.classId);
-  const fromClass = (c?.students || []).filter(s => !S.off[s.id]).map(s => ({ name: s.name, cls: c.name }));
+  const fromClass = (((c == null) ? void 0 : c.students) || []).filter(s => !S.off[s.id]).map(s => ({ name: s.name, cls: c.name }));
   const extra = S.manual.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(name => ({ name, cls: '' }));
   return [...fromClass, ...extra];
 }
@@ -64,7 +65,10 @@ function renderForm() {
       <label class="field" style="margin-top:8px">Listeye ek isimler (her satıra bir)<textarea class="input" rows="2" data-k="manual"></textarea></label>`;
     OA.fillClassSelect($('#cls'), S.classId);
   }
-  document.querySelectorAll('#form [data-k]').forEach(el => { if (el.type !== 'color' && document.activeElement !== el) el.value = S[el.dataset.k] ?? ''; });
+  document.querySelectorAll('#form [data-k]').forEach(el => {
+    var _S$el$dataset$k;
+    if (el.type !== 'color' && document.activeElement !== el) el.value = (_S$el$dataset$k = S[el.dataset.k]) != null ? _S$el$dataset$k : '';
+  });
 }
 
 // El yazısı fontunda büyük harfli isimler okunmuyor: "AHMET YILMAZ" → "Ahmet Yılmaz"
@@ -98,7 +102,7 @@ function certHTML(p) {
 // Uzun ad ya da açıklama belgeye sığmazsa yazılar adım adım küçültülür (okul adı ve imzalar kesilmesin)
 function fitCerts(root) {
   let shrunk = 0;
-  root?.querySelectorAll('.cert .inner').forEach(inner => {
+  (root == null) || root.querySelectorAll('.cert .inner').forEach(inner => {
     let k = 1;
     inner.style.setProperty('--k', k);
     while (inner.scrollHeight > inner.clientHeight + 1 && k > 0.55) { k -= 0.05; inner.style.setProperty('--k', k.toFixed(2)); }
@@ -117,7 +121,8 @@ function renderPreview() {
 function renderAll() { renderForm(); renderPreview(); }
 
 $('#form').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+  var _OA$classes$get;
+  const b = e.target.closest('button');if (!b) return;
   const d = b.dataset;
   if (d.type) { S.type = d.type; S.title = TYPES[d.type][2]; S.text = TYPES[d.type][3]; if (S.emoji) S.emoji = TYPES[d.type][0]; S.sub = d.type === 'ayin' ? 'Sevgili' : 'Sayın'; }
   else if (d.design) S.design = d.design;
@@ -125,9 +130,9 @@ $('#form').addEventListener('click', e => {
   else if (d.emoji != null) S.emoji = d.emoji;
   else if (d.mode) S.mode = d.mode;
   else if (b.id === 'allOn') S.off = {};
-  else if (b.id === 'allOff') S.off = Object.fromEntries((OA.classes.get(S.classId)?.students || []).map(s => [s.id, 1]));
+  else if (b.id === 'allOff') S.off = Object.fromEntries(((((_OA$classes$get = OA.classes.get(S.classId)) == null) ? void 0 : _OA$classes$get.students) || []).map(s => [s.id, 1]));
   else return;
-  save(); renderAll();
+  save();renderAll();
 });
 $('#form').addEventListener('input', e => {
   const t = e.target;

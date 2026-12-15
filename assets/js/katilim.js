@@ -46,7 +46,10 @@ function renderForm() {
     || '<div class="small" style="margin-top:4px">Henüz eklenmedi. Örneğin "Ücret", "Kan grubu", "Servis".</div>';
   $('#rhVal').textContent = S.rowH + ' px';
   $('#look').innerHTML = [['zebra', 'Satırları renklendir'], ['sign', 'İmza alanı']].map(([k, l]) => `<label><input type="checkbox" data-look="${k}" ${S[k] ? 'checked' : ''}> ${l}</label>`).join('');
-  document.querySelectorAll('#form [data-k]').forEach(el => { if (document.activeElement !== el) el.value = S[el.dataset.k] ?? ''; });
+  document.querySelectorAll('#form [data-k]').forEach(el => {
+    var _S$el$dataset$k;
+    if (document.activeElement !== el) el.value = (_S$el$dataset$k = S[el.dataset.k]) != null ? _S$el$dataset$k : '';
+  });
 }
 
 function render() {

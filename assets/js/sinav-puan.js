@@ -27,7 +27,10 @@ const EXAMS = {
 let S = { tab: 'lgs', alan: 'say', dip: '', v: {}, ...OA.store.get(KEY, {}) };
 const save = () => OA.store.set(KEY, S);
 const examKey = () => S.tab === 'ayt' ? S.alan : S.tab;
-const val = (ek, k, f) => +(S.v[ek]?.[k]?.[f] || 0);
+const val = (ek, k, f) => {
+  var _S$v$ek;
+  return +((((_S$v$ek = S.v[ek]) == null) || ((_S$v$ek = _S$v$ek[k]) == null) ? void 0 : _S$v$ek[f]) || 0);
+};
 
 function nets(ek) {
   const E = EXAMS[ek];
@@ -57,11 +60,15 @@ function render() {
   const n = nets(ek);
   $('#tbl').innerHTML = `
     <thead><tr><th>Ders</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Net</th></tr></thead>
-    <tbody>${E.rows.map(([k, name, q], i) => `<tr>
+    <tbody>${E.rows.map(([k, name, q], i) => {
+    var _S$v$ek$k$d, _S$v$ek2, _S$v$ek$k$y, _S$v$ek3;
+
+    return `<tr>
       <td class="dname">${name}<small>${q} soru</small></td>
-      <td><input class="input ${n[i].ok ? '' : 'err'}" type="number" min="0" max="${q}" data-k="${k}" data-f="d" value="${S.v[ek]?.[k]?.d ?? ''}"></td>
-      <td><input class="input ${n[i].ok ? '' : 'err'}" type="number" min="0" max="${q}" data-k="${k}" data-f="y" value="${S.v[ek]?.[k]?.y ?? ''}"></td>
-      <td class="bos" data-bos="${k}"></td><td class="net" data-net="${k}"></td></tr>`).join('')}
+      <td><input class="input ${n[i].ok ? '' : 'err'}" type="number" min="0" max="${q}" data-k="${k}" data-f="d" value="${(_S$v$ek$k$d = ((_S$v$ek2 = S.v[ek]) == null) || ((_S$v$ek2 = _S$v$ek2[k]) == null) ? void 0 : _S$v$ek2.d) != null ? _S$v$ek$k$d : ''}"></td>
+      <td><input class="input ${n[i].ok ? '' : 'err'}" type="number" min="0" max="${q}" data-k="${k}" data-f="y" value="${(_S$v$ek$k$y = ((_S$v$ek3 = S.v[ek]) == null) || ((_S$v$ek3 = _S$v$ek3[k]) == null) ? void 0 : _S$v$ek3.y) != null ? _S$v$ek$k$y : ''}"></td>
+      <td class="bos" data-bos="${k}"></td><td class="net" data-net="${k}"></td></tr>`;
+  }).join('')}
     </tbody>
     <tfoot><tr><td>Toplam</td><td id="tD"></td><td id="tY"></td><td id="tB"></td><td id="tN" class="net"></td></tr></tfoot>`;
   calc();

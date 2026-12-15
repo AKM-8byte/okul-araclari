@@ -19,7 +19,7 @@ OA.topbar({
 
 const $ = s => document.querySelector(s);
 const KEY = 'siraAyarlama.v1';
-const up = s => String(s ?? '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr');
+const up = s => String(s != null ? s : '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('tr');
 const esc = OA.esc, toast = OA.toast;
 
 let S = OA.store.get(KEY, null) || {
@@ -33,7 +33,10 @@ S.gmode = S.gmode || ''; // 'ayri' aynı cinsiyet yan yana | 'karma' farklı cin
 // Kız/erkek bilgisi boş öğrenciler Sınıflarım'dan tamamlanır; aynı ad sınıflarda farklı bilgiyle geçiyorsa dokunulmaz
 {
   const g = {};
-  for (const s of OA.classes.list().flatMap(c => c.students)) if (s.cins) g[up(s.name)] = (g[up(s.name)] ?? s.cins) === s.cins ? s.cins : '';
+  for (const s of OA.classes.list().flatMap(c => c.students)) {
+    var _g$up;
+    if (s.cins) g[up(s.name)] = (((_g$up = g[up(s.name)]) != null ? _g$up : s.cins)) === s.cins ? s.cins : '';
+  }
   for (const s of S.students) if (!s.cins) s.cins = g[s.name] || '';
 }
 
@@ -45,7 +48,7 @@ const k = (g, r, s) => `${g}-${r}-${s}`;
 const parseKey = key => { const [g, r, s] = key.split('-').map(Number); return { g, r, s }; };
 
 // ---------- Excel okuma ----------
-const truthy = v => /^(e|evet|x|1|var|true|✓|✔|\+|konuşkan|ayrı|yes)/i.test(String(v ?? '').trim());
+const truthy = v => /^(e|evet|x|1|var|true|✓|✔|\+|konuşkan|ayrı|yes)/i.test(String(v != null ? v : '').trim());
 
 function importRows(rows) {
   rows = rows.filter(r => r.some(c => String(c).trim() !== ''));
@@ -78,7 +81,8 @@ function importRows(rows) {
   const pairs = [];
   for (const [id, txt] of sepRaw)
     for (const n of txt.split(/[,;\/]+/).map(up).filter(Boolean)) {
-      const other = byName[n] || students.find(s => s.name.startsWith(n))?.id;
+      var _students$find;
+      const other = byName[n] || (((_students$find = students.find(s => s.name.startsWith(n))) == null) ? void 0 : _students$find.id);
       if (other && other !== id && !pairs.some(p => p.includes(id) && p.includes(other))) pairs.push([id, other]);
     }
   if (!students.length) return toast('Öğrenci adı okunamadı');
@@ -214,7 +218,7 @@ function genderStats() {
   const map = byId(); let mixed = 0, same = 0;
   for (const p of seatList()) {
     const a = map[S.assign[p.key]], b = map[S.assign[k(p.g, p.r, p.s + 1)]];
-    if (!a?.cins || !b?.cins || p.s + 1 >= S.layout.per || S.disabled[k(p.g, p.r, p.s + 1)]) continue;
+    if (!((a != null) && a.cins) || !((b != null) && b.cins) || p.s + 1 >= S.layout.per || S.disabled[k(p.g, p.r, p.s + 1)]) continue;
     a.cins === b.cins ? same++ : mixed++;
   }
   return { mixed, same, unknown: S.students.filter(s => !s.cins).length };
@@ -267,7 +271,10 @@ function renderView() {
   document.querySelectorAll('#tdeskSeg button').forEach(b => b.classList.toggle('on', b.dataset.td === S.tdesk));
 }
 
-const initials = name => { const w = name.split(' ').filter(Boolean); return (w[0]?.[0] || '') + (w.length > 1 ? w[w.length - 1][0] : ''); };
+const initials = name => {
+  var _w$;
+  const w = name.split(' ').filter(Boolean);return ((((_w$ = w[0]) == null) ? void 0 : _w$[0]) || '') + (w.length > 1 ? w[w.length - 1][0] : '');
+};
 const hue = name => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
 function seatCard(st, key, bad) {
@@ -378,7 +385,7 @@ function bindDrop(el, key) {
   el.addEventListener('dragleave', () => el.classList.remove('over'));
   el.addEventListener('drop', e => {
     e.preventDefault(); el.classList.remove('over');
-    let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
+    let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (_unused) { return; }
     moveTo(d, key);
   });
 }
@@ -386,18 +393,19 @@ function bindDrop(el, key) {
 // Bir öğrenciyi (koltuktan ya da listeden) koltuğa taşır. Hedef doluysa iki öğrenci yer değiştirir;
 // kilit öğrenciyle birlikte gider (kilit koltuğa değil öğrenciye aittir).
 function moveTo(d, key) {
+  var _d$from, _byId$b;
   if (S.disabled[key]) return;
-  const from = d.from ?? Object.keys(S.assign).find(kk => S.assign[kk] === d.student);
+  const from = (_d$from = d.from) != null ? _d$from : Object.keys(S.assign).find(kk => S.assign[kk] === d.student);
   if (from === key) return;
   const a = d.from ? S.assign[d.from] : d.student, b = S.assign[key];
   const lockA = from != null && !!S.locked[from], lockB = !!S.locked[key];
-  delete S.locked[key]; if (from != null) delete S.locked[from];
-  S.assign[key] = a; if (lockA) S.locked[key] = true;
+  delete S.locked[key];if (from != null) delete S.locked[from];
+  S.assign[key] = a;if (lockA) S.locked[key] = true;
   if (from != null) {
     if (b != null) { S.assign[from] = b; if (lockB) S.locked[from] = true; } else delete S.assign[from];
-  } else if (b != null) toast(`${byId()[b]?.name || 'Önceki öğrenci'} yerleşmemiş öğrenciler listesine alındı`);
+  } else if (b != null) toast(`${(((_byId$b = byId()[b]) == null) ? void 0 : _byId$b.name) || 'Önceki öğrenci'} yerleşmemiş öğrenciler listesine alındı`);
   pick = null;
-  save(); renderRoom(); renderList();
+  save();renderRoom();renderList();
 }
 
 // Dokunmatik ekran (ve fare) için: öğrenciye dokun, sonra gideceği koltuğa dokun
@@ -406,7 +414,7 @@ function showPick() {
   document.querySelectorAll('.picked').forEach(el => el.classList.remove('picked'));
   if (!pick) return;
   const el = pick.from ? document.querySelector(`.seat[data-key="${pick.from}"] .card`) : document.querySelector(`.stu[data-id="${pick.student}"]`);
-  el?.classList.add('picked');
+  (el == null) || el.classList.add('picked');
 }
 
 // ---------- Olaylar ----------
@@ -427,7 +435,7 @@ $('#room').addEventListener('click', e => {
 $('#list').addEventListener('click', e => {
   const row = e.target.closest('.stu'); if (!row) return;
   const st = S.students.find(s => s.id === row.dataset.id), act = e.target.dataset.act;
-  if (!act) { pick = pick?.student === st.id ? null : { student: st.id }; showPick(); if (pick) toast('Şimdi oturacağı koltuğa dokunun (Esc: vazgeç)'); return; }
+  if (!act) { pick = ((pick == null) ? void 0 : pick.student) === st.id ? null : { student: st.id }; showPick(); if (pick) toast('Şimdi oturacağı koltuğa dokunun (Esc: vazgeç)'); return; }
   if (act === 'talk') st.talk = !st.talk;
   else if (act === 'cins') st.cins = nextG[st.cins || ''];
   else if (act === 'front') st.front = !st.front;
@@ -446,7 +454,7 @@ $('#list').addEventListener('dragstart', e => {
 $('#list').addEventListener('dragover', e => e.preventDefault());
 $('#list').addEventListener('drop', e => {
   e.preventDefault();
-  let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain')); } catch { return; }
+  let d; try { d = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (_unused2) { return; }
   if (d.from) { delete S.assign[d.from]; delete S.locked[d.from]; save(); renderRoom(); renderList(); }
 });
 
@@ -508,7 +516,17 @@ $('#btnFromCls').onclick = async () => {
   if (!c.students.length) return toast('Bu sınıfta öğrenci yok');
   if (S.students.length && !confirm('Mevcut liste seçilen sınıfla değiştirilsin mi? (Kız/erkek, ayrı oturmalı ve ön sıra işaretleri aynı isimlerde korunur)')) return;
   const old = Object.fromEntries(S.students.map(s => [s.name, s]));
-  S.students = c.students.map(s => ({ id: uid(), name: s.name, cins: s.cins || old[s.name]?.cins || '', talk: !!old[s.name]?.talk, front: !!old[s.name]?.front }));
+  S.students = c.students.map(s => {
+    var _old$s$name, _old$s$name2, _old$s$name3;
+
+    return ({
+      id: uid(),
+      name: s.name,
+      cins: s.cins || (((_old$s$name = old[s.name]) == null) ? void 0 : _old$s$name.cins) || '',
+      talk: !!(((_old$s$name2 = old[s.name]) != null) && _old$s$name2.talk),
+      front: !!(((_old$s$name3 = old[s.name]) != null) && _old$s$name3.front)
+    });
+  });
   S.pairs = []; S.assign = {}; S.locked = {};
   fitLayout(); save(); renderAll();
   toast(`${c.name}: ${S.students.length} öğrenci yüklendi`);
@@ -516,7 +534,7 @@ $('#btnFromCls').onclick = async () => {
 $('#btnToCls').onclick = () => {
   if (!S.students.length) return toast('Kaydedilecek öğrenci yok');
   const name = prompt('Sınıfın adı ne olsun? (ör. 9-A)', '');
-  if (!name?.trim()) return;
+  if (!((name != null) && name.trim())) return;
   OA.classes.create(name.trim(), S.students.map(s => ({ name: s.name, cins: s.cins })));
   toast(`"${name.trim()}" Sınıflarım'a kaydedildi`);
 };
@@ -558,7 +576,10 @@ $('#btnExport').onclick = () => {
   for (let r = 0; r < rows; r++) {
     const row = [];
     for (let g = 0; g < groups; g++) {
-      for (let s = 0; s < per; s++) row.push(map[S.assign[k(g, r, s)]]?.name || '');
+      for (let s = 0; s < per; s++) {
+        var _map$S$assign$k;
+        row.push((((_map$S$assign$k = map[S.assign[k(g, r, s)]]) == null) ? void 0 : _map$S$assign$k.name) || '');
+      }
       if (g < groups - 1) row.push('');
     }
     aoa.push(row);

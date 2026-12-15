@@ -25,7 +25,10 @@ const startOf = () => S.start || G.schoolStart(S.year);
 const items = () => G.compute(S.year, { start: startOf(), custom: S.custom, edits: S.edits });
 const daysLeft = d => Math.round((new Date(d + 'T00:00') - new Date(TODAY + 'T00:00')) / 864e5);
 // Ders programındaki öğretmenler sorumlu seçerken öneri olarak gelir
-const teacherNames = () => (OA.store.get('oa.dersDagitim', null)?.teachers || []).map(t => t.name).filter(Boolean);
+const teacherNames = () => {
+  var _OA$store$get;
+  return ((((_OA$store$get = OA.store.get('oa.dersDagitim', null)) == null) ? void 0 : _OA$store$get.teachers) || []).map(t => t.name).filter(Boolean);
+};
 
 function render() {
   $('#year').innerHTML = [-1, 0, 1].map(k => eduY + k).map(y => `<option value="${y}" ${y === S.year ? 'selected' : ''}>${y}-${y + 1}</option>`).join('');
@@ -68,23 +71,25 @@ function render() {
 }
 
 function dateDialog(title, it, onSave) {
+  var _wrap$querySelector;
   const wrap = document.createElement('div');
   wrap.className = 'modal-back no-print';
-  wrap.innerHTML = `<div class="modal"><div class="modal-hero"><div class="modal-emoji">${it?.ic || '⭐'}</div><div><div class="eyebrow">${title}</div><h2>${esc(it?.ad || 'Okulumuzun etkinliği')}</h2></div></div>
+  wrap.innerHTML = `<div class="modal"><div class="modal-hero"><div class="modal-emoji">${((it == null) ? void 0 : it.ic) || '⭐'}</div><div><div class="eyebrow">${title}</div><h2>${esc(((it == null) ? void 0 : it.ad) || 'Okulumuzun etkinliği')}</h2></div></div>
     <div class="stack">
-      ${it && !it.custom ? '' : `<label class="field">Etkinlik adı<input class="input" id="dAd" value="${esc(it?.ad || '')}" placeholder="ör. Okul Kermesi"></label>
-      <label class="field">Simge (emoji)<input class="input" id="dIc" value="${esc(it?.ic || '⭐')}" maxlength="4" style="width:80px;font-size:20px;text-align:center"></label>`}
-      <div class="grid2"><label class="field">Başlangıç<input class="input" type="date" id="dS" value="${it?.start || ''}"></label><label class="field">Bitiş (tek günse boş)<input class="input" type="date" id="dE" value="${it && it.end !== it.start ? it.end : ''}"></label></div>
+      ${it && !it.custom ? '' : `<label class="field">Etkinlik adı<input class="input" id="dAd" value="${esc(((it == null) ? void 0 : it.ad) || '')}" placeholder="ör. Okul Kermesi"></label>
+      <label class="field">Simge (emoji)<input class="input" id="dIc" value="${esc(((it == null) ? void 0 : it.ic) || '⭐')}" maxlength="4" style="width:80px;font-size:20px;text-align:center"></label>`}
+      <div class="grid2"><label class="field">Başlangıç<input class="input" type="date" id="dS" value="${((it == null) ? void 0 : it.start) || ''}"></label><label class="field">Bitiş (tek günse boş)<input class="input" type="date" id="dE" value="${it && it.end !== it.start ? it.end : ''}"></label></div>
     </div>
     <div class="modal-foot" style="margin-top:14px">${it && !it.custom && S.edits[it.id] ? '<button class="btn" data-reset>↺ Hesaplanan tarihe dön</button>' : '<span></span>'}<span class="row"><button class="btn" data-no>Vazgeç</button><button class="btn primary" data-ok>Kaydet</button></span></div></div>`;
   document.body.appendChild(wrap);
   wrap.querySelector('[data-no]').onclick = () => wrap.remove();
-  wrap.querySelector('[data-reset]')?.addEventListener('click', () => { delete S.edits[it.id]; save(); wrap.remove(); render(); });
+  ((_wrap$querySelector = wrap.querySelector('[data-reset]')) == null) || _wrap$querySelector.addEventListener('click', () => { delete S.edits[it.id]; save(); wrap.remove(); render(); });
   wrap.querySelector('[data-ok]').onclick = () => {
+    var _wrap$querySelector2, _wrap$querySelector3;
     const s = wrap.querySelector('#dS').value, e = wrap.querySelector('#dE').value;
     if (!s) return OA.toast('Başlangıç tarihi girin');
-    onSave({ start: s, end: e && e > s ? e : s, ad: wrap.querySelector('#dAd')?.value.trim(), ic: wrap.querySelector('#dIc')?.value.trim() });
-    wrap.remove(); save(); render();
+    onSave({ start: s, end: e && e > s ? e : s, ad: ((_wrap$querySelector2 = wrap.querySelector('#dAd')) == null) ? void 0 : _wrap$querySelector2.value.trim(), ic: ((_wrap$querySelector3 = wrap.querySelector('#dIc')) == null) ? void 0 : _wrap$querySelector3.value.trim() });
+    wrap.remove();save();render();
   };
 }
 

@@ -29,7 +29,15 @@ const defaultBreaks = Y => [
   { name: 'Yarıyıl Tatili', start: iso(nthMon(Y + 1, 1, 3)), end: iso(add(nthMon(Y + 1, 1, 3), 11)) },
   { name: '2. Dönem Ara Tatili', start: iso(nthMon(Y + 1, 3, 3)), end: iso(add(nthMon(Y + 1, 3, 3), 4)) }
 ];
-const calDefaults = Y => ({ start: G.schoolStart(Y), end: G.schoolEnd(Y), breaks: G.KNOWN[Y]?.breaks.map(b => ({ ...b })) || defaultBreaks(Y) });
+const calDefaults = Y => {
+  var _G$KNOWN$Y;
+
+  return ({
+    start: G.schoolStart(Y),
+    end: G.schoolEnd(Y),
+    breaks: (((_G$KNOWN$Y = G.KNOWN[Y]) == null) ? void 0 : _G$KNOWN$Y.breaks.map(b => ({ ...b }))) || defaultBreaks(Y)
+  });
+};
 
 let S = {
   okul: '', ders: '', sinif: '', hours: 4, ogretmen: '', mudur: '', year: eduY,
@@ -87,7 +95,10 @@ function plan() {
 // ---------- Form ----------
 function renderForm() {
   $('#year').innerHTML = [-1, 0, 1].map(k => eduY + k).map(y => `<option value="${y}" ${+S.year === y ? 'selected' : ''}>${y}-${y + 1}</option>`).join('');
-  document.querySelectorAll('#form [data-k]').forEach(el => { if (document.activeElement !== el && el.id !== 'year') el.value = S[el.dataset.k] ?? ''; });
+  document.querySelectorAll('#form [data-k]').forEach(el => {
+    var _S$el$dataset$k;
+    if (document.activeElement !== el && el.id !== 'year') el.value = (_S$el$dataset$k = S[el.dataset.k]) != null ? _S$el$dataset$k : '';
+  });
   $('#breaks').innerHTML = S.breaks.map((b, i) => `<div class="brk"><input class="input" value="${esc(b.name)}" data-b="${i}" data-f="name"><input class="input" type="date" value="${b.start}" data-b="${i}" data-f="start"><input class="input" type="date" value="${b.end}" data-b="${i}" data-f="end"><button class="x" data-delb="${i}" title="Sil">✕</button></div>`).join('');
   $('#units').innerHTML = S.units.map((u, i) => {
     const K = u.kaz.split(/\r?\n/).filter(x => x.trim()).length;
@@ -220,9 +231,10 @@ form.addEventListener('click', e => {
 
 // Önizlemede haftaya tıklayınca o haftanın metni elle düzenlenir
 $('#stage').addEventListener('click', e => {
-  const td = e.target.closest('td[data-w]'); if (!td) return;
-  const w = td.dataset.w, f = td.dataset.f, cur = S.ov[w]?.[f];
-  const auto = f === 'kaz' ? (plan().rows.find(r => r.mon === w)?.kaz || '') : '';
+  var _S$ov$w, _plan$rows$find, _wrap$querySelector;
+  const td = e.target.closest('td[data-w]');if (!td) return;
+  const w = td.dataset.w, f = td.dataset.f, cur = ((_S$ov$w = S.ov[w]) == null) ? void 0 : _S$ov$w[f];
+  const auto = f === 'kaz' ? ((((_plan$rows$find = plan().rows.find(r => r.mon === w)) == null) ? void 0 : _plan$rows$find.kaz) || '') : '';
   const wrap = document.createElement('div');
   wrap.className = 'modal-back no-print';
   wrap.innerHTML = `<div class="modal"><div class="modal-hero"><div class="modal-emoji">✏️</div><div><div class="eyebrow">${fmtD(w)} haftası</div><h2>${f === 'kaz' ? 'Kazanımlar / konular' : 'Açıklama'}</h2></div></div>
@@ -231,7 +243,10 @@ $('#stage').addEventListener('click', e => {
   document.body.appendChild(wrap);
   wrap.querySelector('textarea').focus();
   wrap.querySelector('[data-no]').onclick = () => wrap.remove();
-  wrap.querySelector('[data-reset]')?.addEventListener('click', () => { delete S.ov[w][f]; save(); wrap.remove(); renderPaper(); });
+  ((_wrap$querySelector = wrap.querySelector('[data-reset]')) == null) || _wrap$querySelector.addEventListener(
+    'click',
+    () => { delete S.ov[w][f]; save(); wrap.remove(); renderPaper(); }
+  );
   wrap.querySelector('[data-ok]').onclick = () => { S.ov[w] = S.ov[w] || {}; S.ov[w][f] = wrap.querySelector('textarea').value; save(); wrap.remove(); renderPaper(); };
 });
 

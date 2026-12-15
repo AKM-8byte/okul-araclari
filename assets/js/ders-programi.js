@@ -34,7 +34,10 @@ const save = () => OA.store.set(KEY, S);
 
 // ---------- Yardımcılar ----------
 const classes = () => S.classIds.map(id => OA.classes.get(id)).filter(Boolean);
-const cName = id => OA.classes.get(id)?.name || '?';
+const cName = id => {
+  var _OA$classes$get;
+  return (((_OA$classes$get = OA.classes.get(id)) == null) ? void 0 : _OA$classes$get.name) || '?';
+};
 const sub = id => S.subjects.find(x => x.id === id);
 const tch = id => S.teachers.find(x => x.id === id);
 const ld = id => S.load.find(x => x.id === id);
@@ -42,17 +45,22 @@ const teacherOf = l => l && (l.teacherId || S.auto[l.id] || null);
 const shortName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? `${w[0][0]}. ${w[w.length - 1]}` : (w[0] || ''); };
 const slotsN = () => S.days * S.periods;
 const key = (d, p) => `${d}-${p}`;
-const isOff = (t, d, p) => !!t?.off?.[key(d, p)];
+const isOff = (t, d, p) => {
+  var _t$off;
+  return !!((t != null) && ((_t$off = t.off) != null) && _t$off[key(d, p)]);
+};
 const availOf = t => slotsN() - Object.keys(t.off || {}).filter(k => { const [d, p] = k.split('-').map(Number); return d < S.days && p < S.periods; }).length;
 const toMin = v => { if (!v) return null; const [h, m] = String(v).split(':').map(Number); return isNaN(h) ? null : h * 60 + (m || 0); };
 const hm = x => `${String(Math.floor(x / 60) % 24).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
 // Ders saatleri: ayarlardan hesaplanır; elle değiştirilen saat varsa o kullanılır ve sonraki dersler ona göre kayar
 function slots() {
-  let t = toMin(S.start) ?? 510;
+  var _toMin;
+  let t = (_toMin = toMin(S.start)) != null ? _toMin : 510;
   const out = [];
   for (let p = 0; p < S.periods; p++) {
+    var _toMin2, _toMin3;
     const o = S.timeOv[p] || {};
-    const a = toMin(o.a) ?? t, b = toMin(o.b) ?? a + +S.dur;
+    const a = (_toMin2 = toMin(o.a)) != null ? _toMin2 : t, b = (_toMin3 = toMin(o.b)) != null ? _toMin3 : a + +S.dur;
     out.push({ a, b, ov: o.a != null || o.b != null });
     t = b + (p + 1 === +S.lunchAfter ? +S.lunch : p === 0 ? +S.brk1 : +S.brk);
   }
@@ -86,7 +94,10 @@ function renderTimes() {
 }
 // Bir öğretmenin o saatte hangi sınıfta olduğu
 function teacherAt(tid, d, p) {
-  for (const cid of S.classIds) { const l = ld(S.sched[cid]?.[key(d, p)]); if (l && teacherOf(l) === tid) return { cid, l }; }
+  for (const cid of S.classIds) {
+    var _S$sched$cid;
+    const l = ld(((_S$sched$cid = S.sched[cid]) == null) ? void 0 : _S$sched$cid[key(d, p)]);if (l && teacherOf(l) === tid) return { cid, l };
+  }
   return null;
 }
 // Yalnızca görünen gün / saatlerdeki yerleşimler sayılır (6 günden 5 güne inince Cumartesi "yerleşti" sayılmaz)
@@ -253,6 +264,7 @@ function problems() {
 
 // ---------- Durum çubuğu ----------
 function renderStatus() {
+  var _$, _$2;
   const total = S.load.filter(l => sub(l.subjectId) && OA.classes.get(l.classId)).reduce((n, l) => n + +l.hours, 0);
   const placed = S.load.reduce((n, l) => n + Math.min(+l.hours, placedCount(l)), 0);
   const pr = problems(), cf = conflicts();
@@ -264,9 +276,12 @@ function renderStatus() {
          : pr.length ? `<button class="btn sm danger" id="btnProb">⚠️ ${pr.reduce((n, x) => n + x.miss, 0)} saat yerleşmedi</button>` : cf.length ? '' : '<span class="chip ok">✔ Tamamı yerleşti</span>'}
        ${cf.length ? `<button class="btn sm danger" id="btnConf">⛔ ${cf.length} öğretmen çakışması</button>` : ''}`
     : '<span>Başlamak için Veriler sekmesinde ders, öğretmen ve sınıf ders yüklerini girin ya da örnek okul yedeğini yükleyin (💾).</span>';
-  $('#btnProb')?.addEventListener('click', showProblems);
-  $('#btnConf')?.addEventListener('click', () => {
-    const msg = conflicts().map(c => { const [d, p] = c.k.split('-').map(Number); return `• ${tch(c.t)?.name}: ${DAYS[d]} ${p + 1}. saat — ${cName(c.a)} ve ${cName(c.b)}`; }).join('\n');
+  ((_$ = $('#btnProb')) == null) || _$.addEventListener('click', showProblems);
+  ((_$2 = $('#btnConf')) == null) || _$2.addEventListener('click', () => {
+    const msg = conflicts().map(c => {
+      var _tch;
+      const [d, p] = c.k.split('-').map(Number);return `• ${((_tch = tch(c.t)) == null) ? void 0 : _tch.name}: ${DAYS[d]} ${p + 1}. saat — ${cName(c.a)} ve ${cName(c.b)}`;
+    }).join('\n');
     alert(`Aynı öğretmen aynı saatte iki sınıfta:
 
 ${msg}
@@ -305,13 +320,15 @@ function checks() {
   return out;
 }
 function renderData() {
+  var _cls$;
   const cls = classes();
-  if (!S.cls || !S.classIds.includes(S.cls)) S.cls = cls[0]?.id || '';
+  if (!S.cls || !S.classIds.includes(S.cls)) S.cls = (((_cls$ = cls[0]) == null) ? void 0 : _cls$.id) || '';
   const brs = branches();
   const tOpts = (l) => {
-    const s = sub(l.subjectId), br = s?.branch || s?.name;
+    var _tch2;
+    const s = sub(l.subjectId), br = ((s == null) ? void 0 : s.branch) || ((s == null) ? void 0 : s.name);
     const same = S.teachers.filter(t => t.branch === br), other = S.teachers.filter(t => t.branch !== br);
-    return `<option value="">🔀 Otomatik (${esc(br || 'branş')})${!l.teacherId && S.auto[l.id] ? ' → ' + esc(shortName(tch(S.auto[l.id])?.name)) : ''}</option>` +
+    return `<option value="">🔀 Otomatik (${esc(br || 'branş')})${!l.teacherId && S.auto[l.id] ? ' → ' + esc(shortName(((_tch2 = tch(S.auto[l.id])) == null) ? void 0 : _tch2.name)) : ''}</option>` +
       (same.length ? `<optgroup label="${esc(br)} öğretmenleri">${same.map(t => `<option value="${t.id}" ${l.teacherId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</optgroup>` : '') +
       (other.length ? `<optgroup label="Diğer">${other.map(t => `<option value="${t.id}" ${l.teacherId === t.id ? 'selected' : ''}>${esc(t.name)} (${esc(t.branch)})</option>`).join('')}</optgroup>` : '');
   };
@@ -399,7 +416,10 @@ function renderData() {
         <ul class="warns">${warn.length ? warn.map(([c, t]) => `<li class="${c}">${c === 'ok' ? '👥' : '⚠️'} ${esc(t)}</li>`).join('') : '<li class="ok">✔ Veriler tutarlı görünüyor. "Otomatik Dağıt"a basabilirsiniz.</li>'}</ul>
       </div>
     </div>`;
-  document.querySelectorAll('#view [data-k]').forEach(el => el.value = S[el.dataset.k] ?? '');
+  document.querySelectorAll('#view [data-k]').forEach(el => {
+    var _S$el$dataset$k;
+    return el.value = (_S$el$dataset$k = S[el.dataset.k]) != null ? _S$el$dataset$k : '';
+  });
   renderTimes();
 }
 
@@ -410,9 +430,10 @@ function bindData() {
     const t = e.target, row = t.closest('[data-id]');
     if (t.dataset.k) { S[t.dataset.k] = t.type === 'number' ? Math.max(+t.min || 0, Math.min(+t.max || 999, +t.value || 0)) : t.value; save(); renderStatus(); renderTimes(); return; }
     if (t.dataset.tp != null) {
+      var _S$timeOv, _t$dataset$tp;
       if (!t.value) return;
-      (S.timeOv[t.dataset.tp] ||= {})[t.dataset.te] = t.value;
-      save(); renderTimes(); return;
+      (((_S$timeOv = S.timeOv)[_t$dataset$tp = t.dataset.tp] || (_S$timeOv[_t$dataset$tp] = {})))[t.dataset.te] = t.value;
+      save();renderTimes();return;
     }
     if (!row || !t.dataset.f) return;
     const f = t.dataset.f;
@@ -538,8 +559,9 @@ function classGrid(cid, editable) {
   let rows = '';
   for (let p = 0; p < S.periods; p++) {
     rows += `<tr><th class="per"><b>${p + 1}. Ders</b><small>${tm[p]}</small></th>${Array.from({ length: S.days }, (_, d) => {
-      const l = ld(S.sched[cid]?.[key(d, p)]), s = l && sub(l.subjectId);
-      return s ? `<td class="f ${editable ? '' : 'ro'}" style="--lc:${s.color}" data-d="${d}" data-p="${p}"><b>${esc(s.name)}</b><small>${esc(shortName(tch(teacherOf(l))?.name) || '—')}</small></td>`
+      var _S$sched$cid2, _tch3;
+      const l = ld(((_S$sched$cid2 = S.sched[cid]) == null) ? void 0 : _S$sched$cid2[key(d, p)]), s = l && sub(l.subjectId);
+      return s ? `<td class="f ${editable ? '' : 'ro'}" style="--lc:${s.color}" data-d="${d}" data-p="${p}"><b>${esc(s.name)}</b><small>${esc(shortName(((_tch3 = tch(teacherOf(l))) == null) ? void 0 : _tch3.name) || '—')}</small></td>`
         : `<td class="${editable ? '' : 'ro'}" data-d="${d}" data-p="${p}"></td>`;
     }).join('')}</tr>${lunchRow(p, S.days)}`;
   }
@@ -568,7 +590,10 @@ function renderClassView() {
     <div class="panel"><div class="picker"><div class="seg" id="clsSeg">${cls.map(c => `<button data-c="${c.id}" class="${S.cls === c.id ? 'on' : ''}">${esc(c.name)}</button>`).join('')}</div></div>
       ${classGrid(S.cls, true)}<p class="small" style="margin:8px 0 0">Bir kutuya tıklayarak dersi değiştirin ya da boşaltın; öğretmeni o saatte başka sınıfta olan dersler seçilemez.</p></div>
     <div class="panel"><h2><span><span class="h-ic">📚</span> ${esc(cName(S.cls))} dersleri</span></h2>
-      <div class="side-list">${myLoad.map(l => { const s = sub(l.subjectId), n = placedCount(l); return s ? `<div style="--lc:${s.color}"><span>${esc(s.name)}<br><small>${esc(tch(teacherOf(l))?.name || 'öğretmen yok')}</small></span><span class="chip ${n === +l.hours ? 'ok' : n > +l.hours ? 'warn' : 'bad'}">${n}/${l.hours}</span></div>` : ''; }).join('')}</div></div>
+      <div class="side-list">${myLoad.map(l => {
+    var _tch4;
+    const s = sub(l.subjectId), n = placedCount(l);return s ? `<div style="--lc:${s.color}"><span>${esc(s.name)}<br><small>${esc((((_tch4 = tch(teacherOf(l))) == null) ? void 0 : _tch4.name) || 'öğretmen yok')}</small></span><span class="chip ${n === +l.hours ? 'ok' : n > +l.hours ? 'warn' : 'bad'}">${n}/${l.hours}</span></div>` : '';
+  }).join('')}</div></div>
   </div>`;
 }
 function renderTeacherView() {
@@ -603,8 +628,9 @@ function carsafTable(mode) {
   const body = rowsList.map(r => '<tr><th class="rh">' + esc(r.name) + (r.sub ? `<br><small style="font-weight:700;color:var(--muted)">${esc(r.sub)}</small>` : '') + '</th>' + Array.from({ length: S.days }, (_, d) => Array.from({ length: S.periods }, (_, p) => {
     const sep = p === 0 ? 'dsep' : '';
     if (mode === 'sinif') {
-      const l = ld(S.sched[r.id]?.[key(d, p)]), s = l && sub(l.subjectId);
-      return s ? `<td class="f ${sep}" style="--lc:${s.color}" title="${esc(s.name)} · ${esc(tch(teacherOf(l))?.name || '')}"><b>${esc(s.short || s.name.slice(0, 4))}</b><small>${esc(OA.initials(tch(teacherOf(l))?.name || ''))}</small></td>` : `<td class="${sep}"></td>`;
+      var _S$sched$r$id, _tch5, _tch6;
+      const l = ld(((_S$sched$r$id = S.sched[r.id]) == null) ? void 0 : _S$sched$r$id[key(d, p)]), s = l && sub(l.subjectId);
+      return s ? `<td class="f ${sep}" style="--lc:${s.color}" title="${esc(s.name)} · ${esc((((_tch5 = tch(teacherOf(l))) == null) ? void 0 : _tch5.name) || '')}"><b>${esc(s.short || s.name.slice(0, 4))}</b><small>${esc(OA.initials((((_tch6 = tch(teacherOf(l))) == null) ? void 0 : _tch6.name) || ''))}</small></td>` : `<td class="${sep}"></td>`;
     }
     const at = teacherAt(r.id, d, p), s = at && sub(at.l.subjectId);
     return s ? `<td class="f ${sep}" style="--lc:${s.color}" title="${esc(cName(at.cid))} · ${esc(s.name)}"><b>${esc(cName(at.cid))}</b><small>${esc(s.short || '')}</small></td>` : `<td class="${sep} ${isOff(tch(r.id), d, p) ? 'off' : ''}"></td>`;
@@ -619,7 +645,8 @@ function renderCarsaf() {
 
 // Sınıf programında bir kutuya tıklayınca ders seçme penceresi
 function cellDialog(d, p) {
-  const cid = S.cls, cur = ld(S.sched[cid]?.[key(d, p)]);
+  var _S$sched$cid3;
+  const cid = S.cls, cur = ld(((_S$sched$cid3 = S.sched[cid]) == null) ? void 0 : _S$sched$cid3[key(d, p)]);
   const items = S.load.filter(l => l.classId === cid && sub(l.subjectId)).map(l => {
     const t = teacherOf(l), busy = t && teacherAt(t, d, p), off = t && isOff(tch(t), d, p);
     // Başka sınıftaki ders engeller; "müsait değil" işareti öğretmen penceresindeki gibi yalnızca uyarıdır
@@ -630,20 +657,23 @@ function cellDialog(d, p) {
   const wrap = document.createElement('div');
   wrap.className = 'modal-back no-print';
   wrap.innerHTML = `<div class="modal"><div class="modal-hero"><div class="modal-emoji">🗓️</div><div><div class="eyebrow">${esc(cName(cid))} · ${DAYS[d]} ${p + 1}. ders</div><h2>Ders seçin</h2></div></div>
-    <div class="pick-list">${items.map(x => { const s = sub(x.l.subjectId); return `<button class="btn" data-l="${x.l.id}" style="--lc:${s.color}" ${x.block ? 'disabled' : ''}><span>${esc(s.name)} <small>${esc(tch(teacherOf(x.l))?.name || '')}</small></span><small>${x.block ? '⛔ ' + esc(x.block) : x.warn ? '⚠️ ' + esc(x.warn) : `${x.n}/${x.l.hours} yerleşti${x.n >= +x.l.hours ? ' (dolu)' : ''}`}</small></button>`; }).join('')}</div>
+    <div class="pick-list">${items.map(x => {
+    var _tch7;
+    const s = sub(x.l.subjectId);return `<button class="btn" data-l="${x.l.id}" style="--lc:${s.color}" ${x.block ? 'disabled' : ''}><span>${esc(s.name)} <small>${esc((((_tch7 = tch(teacherOf(x.l))) == null) ? void 0 : _tch7.name) || '')}</small></span><small>${x.block ? '⛔ ' + esc(x.block) : x.warn ? '⚠️ ' + esc(x.warn) : `${x.n}/${x.l.hours} yerleşti${x.n >= +x.l.hours ? ' (dolu)' : ''}`}</small></button>`;
+  }).join('')}</div>
     <div class="modal-foot" style="margin-top:14px">${cur ? '<button class="btn danger" data-clear>🧽 Boşalt</button>' : '<span></span>'}<button class="btn" data-no>Kapat</button></div></div>`;
   document.body.appendChild(wrap);
   const off = OA.onEscape(() => close()), close = () => { off(); wrap.remove(); };
   wrap.onclick = e => {
     const b = e.target.closest('button');
-    if (e.target === wrap || b?.dataset.no != null) return close();
+    if (e.target === wrap || ((b == null) ? void 0 : b.dataset.no) != null) return close();
     if (!b) return;
     S.sched[cid] = S.sched[cid] || {};
     if (b.dataset.clear != null) delete S.sched[cid][key(d, p)];
     else if (b.dataset.l) {
       const it = items.find(x => x.l.id === b.dataset.l);
       if (it.warn && !confirm(`${it.warn}. Yine de yerleştirilsin mi?`)) return;
-      if (it.n >= +it.l.hours && cur?.id !== it.l.id && !confirm(`Bu dersin haftalık ${it.l.hours} saatinin hepsi zaten yerleşti. Bir saat daha eklensin mi?`)) return;
+      if (it.n >= +it.l.hours && ((cur == null) ? void 0 : cur.id) !== it.l.id && !confirm(`Bu dersin haftalık ${it.l.hours} saatinin hepsi zaten yerleşti. Bir saat daha eklensin mi?`)) return;
       S.sched[cid][key(d, p)] = b.dataset.l;
     } else return;
     close(); save(); renderAll();
@@ -654,8 +684,9 @@ function cellDialog(d, p) {
 function teacherCellDialog(d, p) {
   const tid = S.tch, t = tch(tid), cur = teacherAt(tid, d, p), off = isOff(t, d, p);
   const items = S.load.filter(l => teacherOf(l) === tid && sub(l.subjectId) && OA.classes.get(l.classId)).map(l => {
-    const there = ld(S.sched[l.classId]?.[key(d, p)]);
-    const block = there && teacherOf(there) !== tid ? `${cName(l.classId)} bu saatte ${sub(there.subjectId)?.name || 'başka'} dersinde` : '';
+    var _S$sched$l$classId, _sub;
+    const there = ld(((_S$sched$l$classId = S.sched[l.classId]) == null) ? void 0 : _S$sched$l$classId[key(d, p)]);
+    const block = there && teacherOf(there) !== tid ? `${cName(l.classId)} bu saatte ${(((_sub = sub(there.subjectId)) == null) ? void 0 : _sub.name) || 'başka'} dersinde` : '';
     return { l, block, n: placedCount(l), here: cur && cur.l.id === l.id };
   }).sort((a, b) => cName(a.l.classId).localeCompare(cName(b.l.classId), 'tr', { numeric: true }));
   const wrap = document.createElement('div');
@@ -668,14 +699,15 @@ function teacherCellDialog(d, p) {
   const offEsc = OA.onEscape(() => close()), close = () => { offEsc(); wrap.remove(); };
   wrap.onclick = e => {
     const b = e.target.closest('button');
-    if (e.target === wrap || b?.dataset.no != null) return close();
+    if (e.target === wrap || ((b == null) ? void 0 : b.dataset.no) != null) return close();
     if (!b) return;
     if (b.dataset.clear != null) delete S.sched[cur.cid][key(d, p)];
     else if (b.dataset.l) {
+      var _S$sched, _l$classId;
       const l = ld(b.dataset.l);
       // Öğretmen o saatte başka sınıftaysa önce oradan alınır
       if (cur) delete S.sched[cur.cid][key(d, p)];
-      (S.sched[l.classId] ||= {})[key(d, p)] = l.id;
+      (((_S$sched = S.sched)[_l$classId = l.classId] || (_S$sched[_l$classId] = {})))[key(d, p)] = l.id;
     } else return;
     close(); save(); renderAll();
   };
@@ -728,6 +760,7 @@ $('#btnDist').onclick = () => {
 
 // ---------- Yazdırma ----------
 $('#btnPrint').onclick = () => {
+  var _tch8;
   const wrap = document.createElement('div');
   wrap.className = 'modal-back no-print';
   wrap.innerHTML = `<div class="modal"><div class="modal-hero"><div class="modal-emoji">🖨️</div><div><div class="eyebrow">Yazdır</div><h2>Ne yazdırılsın?</h2></div></div>
@@ -735,7 +768,7 @@ $('#btnPrint').onclick = () => {
       <div class="checks" style="flex-direction:column;align-items:flex-start">
         <label><input type="radio" name="pw" value="cls1" checked> Seçili sınıfın programı (${esc(cName(S.cls))})</label>
         <label><input type="radio" name="pw" value="clsAll"> Tüm sınıfların programları (her sınıf ayrı sayfa)</label>
-        <label><input type="radio" name="pw" value="tch1"> Seçili öğretmenin programı (${esc(tch(S.tch)?.name || '—')})</label>
+        <label><input type="radio" name="pw" value="tch1"> Seçili öğretmenin programı (${esc((((_tch8 = tch(S.tch)) == null) ? void 0 : _tch8.name) || '—')})</label>
         <label><input type="radio" name="pw" value="tchAll"> Tüm öğretmenlerin programları (her öğretmen ayrı sayfa)</label>
         <label><input type="radio" name="pw" value="csS"> Çarşaf — sınıflara göre</label>
         <label><input type="radio" name="pw" value="csT"> Çarşaf — öğretmenlere göre</label>
@@ -765,9 +798,13 @@ function printPages(what, color) {
   const classPage = cid => {
     const mine = S.load.filter(l => l.classId === cid && sub(l.subjectId));
     return `<div class="paper land">${head(`${cName(cid)} Sınıfı Haftalık Ders Programı`)}${grid((d, p) => {
-      const l = ld(S.sched[cid]?.[key(d, p)]), s = l && sub(l.subjectId);
-      return s ? `<td style="${bg(s.color)}"><b>${esc(s.name)}</b><small>${esc(tch(teacherOf(l))?.name || '')}</small></td>` : '<td></td>';
-    })}<div class="p-sum">${mine.map(l => `<span><b>${esc(sub(l.subjectId).name)}:</b> ${l.hours} sa · ${esc(tch(teacherOf(l))?.name || '—')}</span>`).join('')}</div></div>`;
+      var _S$sched$cid4, _tch9;
+      const l = ld(((_S$sched$cid4 = S.sched[cid]) == null) ? void 0 : _S$sched$cid4[key(d, p)]), s = l && sub(l.subjectId);
+      return s ? `<td style="${bg(s.color)}"><b>${esc(s.name)}</b><small>${esc((((_tch9 = tch(teacherOf(l))) == null) ? void 0 : _tch9.name) || '')}</small></td>` : '<td></td>';
+    })}<div class="p-sum">${mine.map(l => {
+      var _tch0;
+      return `<span><b>${esc(sub(l.subjectId).name)}:</b> ${l.hours} sa · ${esc((((_tch0 = tch(teacherOf(l))) == null) ? void 0 : _tch0.name) || '—')}</span>`;
+    }).join('')}</div></div>`;
   };
   const teacherPage = tid => {
     const t = tch(tid), h = S.load.filter(l => teacherOf(l) === tid).reduce((n, l) => n + +l.hours, 0);
@@ -784,7 +821,10 @@ function printPages(what, color) {
     const h2 = `<tr>${Array.from({ length: S.days }, () => Array.from({ length: S.periods }, (_, p) => `<th class="${p === 0 ? 'dsep' : ''}">${p + 1}</th>`).join('')).join('')}</tr>`;
     const body = rowsList.map(r => `<tr><td class="rh">${esc(r.name)}</td>${Array.from({ length: S.days }, (_, d) => Array.from({ length: S.periods }, (_, p) => {
       const sep = p === 0 ? 'dsep' : '';
-      if (mode === 'sinif') { const l = ld(S.sched[r.id]?.[key(d, p)]), s = l && sub(l.subjectId); return `<td class="${sep}" style="${s ? bg(s.color) : ''}">${s ? esc(s.short || s.name.slice(0, 4)) + br + esc(OA.initials(tch(teacherOf(l))?.name || '')) : ''}</td>`; }
+      if (mode === 'sinif') {
+        var _S$sched$r$id2, _tch1;
+        const l = ld(((_S$sched$r$id2 = S.sched[r.id]) == null) ? void 0 : _S$sched$r$id2[key(d, p)]), s = l && sub(l.subjectId);return `<td class="${sep}" style="${s ? bg(s.color) : ''}">${s ? esc(s.short || s.name.slice(0, 4)) + br + esc(OA.initials((((_tch1 = tch(teacherOf(l))) == null) ? void 0 : _tch1.name) || '')) : ''}</td>`;
+      }
       const at = teacherAt(r.id, d, p), s = at && sub(at.l.subjectId);
       return `<td class="${sep}" style="${s ? bg(s.color) : ''}">${s ? esc(cName(at.cid)) + br + esc(s.short || '') : ''}</td>`;
     }).join('')).join('')}</tr>`).join('');

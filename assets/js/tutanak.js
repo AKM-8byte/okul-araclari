@@ -42,7 +42,10 @@ function trDate(v) {
 }
 
 function renderForm() {
-  document.querySelectorAll('[data-f]').forEach(el => { el.value = S[el.dataset.f] ?? ''; });
+  document.querySelectorAll('[data-f]').forEach(el => {
+    var _S$el$dataset$f;
+    el.value = (_S$el$dataset$f = S[el.dataset.f]) != null ? _S$el$dataset$f : '';
+  });
   $('#turDigerWrap').style.visibility = S.tur === 'Diğer' ? 'visible' : 'hidden';
   $('#kisiler').innerHTML = S.kisiler.map((k, i) => `
     <div class="person">
@@ -132,7 +135,8 @@ form.addEventListener('click', e => {
 });
 // Katılımcıları toplu ekleme: yapıştırma ("Ad Soyad<TAB>Görev" ya da "Ad Soyad - Görev") veya diğer araçlardaki öğretmenler
 function otherTeachers() {
-  const dp = OA.store.get('oa.dersDagitim', null)?.teachers || [], nb = OA.store.get('oa.nobet', null)?.teachers || [];
+  var _OA$store$get, _OA$store$get2;
+  const dp = (((_OA$store$get = OA.store.get('oa.dersDagitim', null)) == null) ? void 0 : _OA$store$get.teachers) || [], nb = (((_OA$store$get2 = OA.store.get('oa.nobet', null)) == null) ? void 0 : _OA$store$get2.teachers) || [];
   const seen = new Set(), out = [];
   for (const t of [...dp.map(t => ({ ad: t.name, gorev: t.branch ? `${t.branch} Öğretmeni` : 'Öğretmen' })), ...nb.map(t => ({ ad: t.name, gorev: t.brans ? `${t.brans} Öğretmeni` : 'Öğretmen' }))]) {
     const k = OA.up(t.ad); if (!k || seen.has(k)) continue; seen.add(k); out.push(t);
@@ -148,6 +152,7 @@ function addPeople(list) {
   OA.toast(`${n} katılımcı eklendi`);
 }
 $('#btnKisiPaste').onclick = () => {
+  var _wrap$querySelector;
   const others = otherTeachers();
   const wrap = document.createElement('div');
   wrap.className = 'modal-back no-print';
@@ -162,10 +167,10 @@ $('#btnKisiPaste').onclick = () => {
       </div>
     </div>`;
   document.body.appendChild(wrap);
-  const ta = wrap.querySelector('textarea'); ta.focus();
+  const ta = wrap.querySelector('textarea');ta.focus();
   const offEsc = OA.onEscape(() => close()), close = () => { offEsc(); wrap.remove(); };
   wrap.querySelector('[data-no]').onclick = close;
-  wrap.querySelector('[data-others]')?.addEventListener('click', () => { close(); addPeople(others); });
+  ((_wrap$querySelector = wrap.querySelector('[data-others]')) == null) || _wrap$querySelector.addEventListener('click', () => { close(); addPeople(others); });
   wrap.querySelector('[data-ok]').onclick = () => {
     const rows = ta.value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { const [ad, gorev = ''] = l.split(/\t| - /).map(x => x.trim()); return { ad, gorev }; });
     close(); addPeople(rows);

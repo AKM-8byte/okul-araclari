@@ -96,7 +96,8 @@ const okulAdi = s => String(s || '').trim().replace(/\s+m[üu]d[üu]rl[üu][ğg]
 const vals = () => { const v = { ...TEMPLATES[S.tpl].defaults, ...S.common, ...S.v[S.tpl] }; v.okul = okulAdi(v.okul); return v; };
 
 function input([k, label, type, extra]) {
-  const v = vals()[k] ?? '';
+  var _vals$k;
+  const v = (_vals$k = vals()[k]) != null ? _vals$k : '';
   if (type === 'textarea') return `<label class="field">${label}<textarea class="input" rows="${k === 'metin' ? 6 : 2}" data-k="${k}">${esc(v)}</textarea></label>`;
   if (type === 'select') return `<label class="field">${label}<select class="input" data-k="${k}">${extra.map(o => `<option ${o === v ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`;
   return `<label class="field">${label}<input class="input" type="${type}" data-k="${k}" value="${esc(v)}" placeholder="${esc(extra || '')}"></label>`;
@@ -120,16 +121,17 @@ function renderDoc() {
   const v = vals(), b = TEMPLATES[S.tpl].build(v);
   let html;
   if (b.kind === 'resmi') {
+    var _b$ilgi, _b$ekler;
     html = `
       <div class="paper serif doc">
         <div class="hdr">T.C.<br>${v.ilce ? esc(v.ilce.split('/')[0].trim()).toLocaleUpperCase('tr') + ' KAYMAKAMLIĞI<br>' : ''}${ph(v.okul, 'Okul adı')} Müdürlüğü</div>
         <div class="meta"><span><b>Sayı :</b> ${ph(b.meta.sayi, 'sayı')}</span><span>${ph(d(v.tarih), 'tarih')}</span></div>
         <div class="meta"><span><b>Konu :</b> ${ph(b.meta.konu, 'konu')}</span></div>
         <div class="to" style="margin-top:36px">${ph(b.to, 'Kime')}</div>
-        ${b.ilgi?.length ? `<div class="meta" style="margin-top:14px;display:block"><b>İlgi :</b> ${b.ilgi.length === 1 ? esc(b.ilgi[0]) : b.ilgi.map((x, i) => `<div style="margin-left:18px">${'abcdefgh'[i]}) ${esc(x)}</div>`).join('')}</div>` : ''}
+        ${((_b$ilgi = b.ilgi) != null) && _b$ilgi.length ? `<div class="meta" style="margin-top:14px;display:block"><b>İlgi :</b> ${b.ilgi.length === 1 ? esc(b.ilgi[0]) : b.ilgi.map((x, i) => `<div style="margin-left:18px">${'abcdefgh'[i]}) ${esc(x)}</div>`).join('')}</div>` : ''}
         <div class="body" style="margin-top:20px">${b.body.map(p => `<p>${p}</p>`).join('')}</div>
         <div class="sig"><div class="ln"></div><b>${ph(b.sig[0], 'Ad Soyad')}</b><br>${b.sig[1]}</div>
-        ${b.ekler?.length ? `<div class="left"><b>Ek${b.ekler.length > 1 ? 'ler' : ''}:</b>${b.ekler.map((x, i) => `<div>${b.ekler.length > 1 ? i + 1 + '- ' : ''}${esc(x)}</div>`).join('')}</div>` : ''}
+        ${((_b$ekler = b.ekler) != null) && _b$ekler.length ? `<div class="left"><b>Ek${b.ekler.length > 1 ? 'ler' : ''}:</b>${b.ekler.map((x, i) => `<div>${b.ekler.length > 1 ? i + 1 + '- ' : ''}${esc(x)}</div>`).join('')}</div>` : ''}
         ${b.dagitim ? `<div class="left"><b>Dağıtım:</b><div>${esc(b.dagitim)}</div></div>` : ''}
       </div>`;
   } else {

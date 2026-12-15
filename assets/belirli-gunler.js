@@ -68,8 +68,14 @@
       { name: 'Yarıyıl Tatili', start: '2027-01-25', end: '2027-02-05' },
       { name: '2. Dönem Ara Tatili', start: '2027-03-08', end: '2027-03-12' }] }
   };
-  const schoolStart = Y => KNOWN[Y]?.start || iso(nthWeekday(Y, 9, 1, 2));
-  const schoolEnd = Y => KNOWN[Y]?.end || iso(nthWeekday(Y + 1, 6, 5, -1));
+  const schoolStart = Y => {
+    var _KNOWN$Y;
+    return (((_KNOWN$Y = KNOWN[Y]) == null) ? void 0 : _KNOWN$Y.start) || iso(nthWeekday(Y, 9, 1, 2));
+  };
+  const schoolEnd = Y => {
+    var _KNOWN$Y2;
+    return (((_KNOWN$Y2 = KNOWN[Y]) == null) ? void 0 : _KNOWN$Y2.end) || iso(nthWeekday(Y + 1, 6, 5, -1));
+  };
 
   // Resmî tatiller (okullar kapalı): sabit günler + Ramazan (1-3 Şevval) ve Kurban (10-13 Zilhicce) bayramları.
   // Dinî bayramlar tarayıcının Hicrî takvimiyle (Ümmü'l-Kura) hesaplanır; Diyanet takviminden bir gün sapabilir.
@@ -89,7 +95,7 @@
     try {
       for (const d of hijriDays(from, to, 10, 1, 3)) out.push({ date: d, ad: 'Ramazan Bayramı' });
       for (const d of hijriDays(from, to, 12, 10, 13)) out.push({ date: d, ad: 'Kurban Bayramı' });
-    } catch {}
+    } catch (_unused) {}
     return out.sort((a, b) => a.date < b.date ? -1 : 1);
   }
 

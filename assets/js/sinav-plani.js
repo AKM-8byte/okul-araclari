@@ -1,3 +1,4 @@
+var _$2;
 // sinav-plani sayfasının kodu (CSP için satır içi script yerine ayrı dosya)
 OA.topbar({
   emoji: '🪑', title: 'Ortak Sınav Oturma Planı',
@@ -80,7 +81,10 @@ function distribute() {
   const map = byKey();
   // Ön sıraya oturması gerekenler (kaynaştırma, görme / işitme güçlüğü vb.): adla eşleşenler 1. sıraya sabitlenir
   const frontNames = String(S.front || '').split(/[,;\n]+/).map(OA.up).filter(Boolean);
-  const isFront = k => frontNames.some(f => map[k]?.name === f || map[k]?.name.startsWith(f + ' '));
+  const isFront = k => frontNames.some(f => {
+    var _map$k, _map$k2;
+    return (((_map$k = map[k]) == null) ? void 0 : _map$k.name) === f || (((_map$k2 = map[k]) == null) ? void 0 : _map$k2.name.startsWith(f + ' '));
+  });
   S.plan = {};
   S.salons.forEach((s, idx) => {
     const n = cap(s);
@@ -94,7 +98,10 @@ function distribute() {
     // Tavlama birkaç kez baştan denenir; en az çakışmalı yerleşim seçilir (tek denemede yerel çözüme takılabiliyordu)
     for (let run = 0; run < 6 && bestScore > 0; run++) {
       const seats = new Array(n).fill(null), fixed = new Set();
-      fronts.forEach((k, i) => { const at = row0[i] ?? order[i]; seats[at] = k; fixed.add(at); });
+      fronts.forEach((k, i) => {
+        var _row0$i;
+        const at = (_row0$i = row0[i]) != null ? _row0$i : order[i];seats[at] = k;fixed.add(at);
+      });
       const free = order.filter(i => !fixed.has(i));
       OA.shuffle(others).forEach((k, i) => seats[free[i]] = k);
       const cid = i => seats[i] && map[seats[i]].cid;
@@ -133,13 +140,17 @@ function staleInfo() {
 // Aynı sınıftan yan yana / önlü arkalı oturanlar (ağırlık ≥ 3)
 function conflictSeats(s) {
   const seats = S.plan[s.id] || [], map = byKey(), bad = new Set();
-  for (const [i, j, w] of neighbors(s)) if (w >= 3 && seats[i] && seats[j] && map[seats[i]]?.cid === map[seats[j]]?.cid) { bad.add(i); bad.add(j); }
+  for (const [i, j, w] of neighbors(s)) {
+    var _map$seats$i, _map$seats$j;
+    if (w >= 3 && seats[i] && seats[j] && (((_map$seats$i = map[seats[i]]) == null) ? void 0 : _map$seats$i.cid) === (((_map$seats$j = map[seats[j]]) == null) ? void 0 : _map$seats$j.cid)) { bad.add(i); bad.add(j); }
+  }
   return bad;
 }
 const conflicts = () => S.salons.reduce((n, s) => n + conflictSeats(s).size, 0);
 
 // ---------- Çizim ----------
 function renderSide() {
+  var _$;
   const list = allClasses();
   $('#clsbox').innerHTML = list.length ? list.map(c => `<label style="--cc:${colorOf(c.id)}"><input type="checkbox" data-cls="${c.id}" ${S.classes.includes(c.id) ? 'checked' : ''}><i></i>${esc(c.name)}<small>${c.students.length} öğrenci</small></label>`).join('')
     : '<div class="small">Kayıtlı sınıf yok. <a href="siniflar.html">Sınıflarım</a> sayfasından ekleyin.</div>';
@@ -155,13 +166,14 @@ function renderSide() {
   const st = staleInfo();
   $('#cap').innerHTML = `Kapasite: <b>${total}</b> koltuk · Öğrenci: <b>${n}</b> ${n > total ? '<span class="chip bad">Yetmiyor!</span>' : n ? '<span class="chip ok">Yeterli</span>' : ''}` +
     (st ? `<div class="stale">⚠️ Plan güncel değil: ${[st.missing && `${st.missing} öğrenci yerleşmemiş`, st.gone && `${st.gone} öğrenci artık listede yok`, st.salonGone && `${st.salonGone} salon değişti`].filter(Boolean).join(', ')}. <button class="btn sm primary" id="btnRedist">🔀 Yeniden dağıt</button></div>` : '');
-  $('#btnRedist')?.addEventListener('click', distribute);
+  ((_$ = $('#btnRedist')) == null) || _$.addEventListener('click', distribute);
   if ($('#front') && document.activeElement !== $('#front')) $('#front').value = S.front || '';
   document.querySelectorAll('[data-k]').forEach(el => { if (document.activeElement !== el) el.value = S[el.dataset.k] || ''; });
 }
 
 function renderView() {
-  if (!S.salons.find(s => s.id === S.view) && S.view !== 'list') S.view = S.salons[0]?.id;
+  var _S$salons$;
+  if (!S.salons.find(s => s.id === S.view) && S.view !== 'list') S.view = ((_S$salons$ = S.salons[0]) == null) ? void 0 : _S$salons$.id;
   $('#tabs').innerHTML = S.salons.map(s => `<button data-view="${s.id}" class="${S.view === s.id ? 'on' : ''}">${esc(s.name)} <small>(${(S.plan[s.id] || []).filter(Boolean).length})</small></button>`).join('') +
     `<button data-view="list" class="${S.view === 'list' ? 'on' : ''}">📋 Genel liste</button>`;
   const map = byKey();
@@ -181,7 +193,10 @@ function renderView() {
   const s = S.salons.find(x => x.id === S.view), seats = S.plan[s.id] || [], bad = conflictSeats(s);
   const mix = {};
   for (const k of seats) if (k && map[k]) mix[map[k].cid] = (mix[map[k].cid] || 0) + 1;
-  let html = `<div class="mix">${Object.entries(mix).map(([cid, n]) => `<span style="--cc:${colorOf(cid)}">${esc(OA.classes.get(cid)?.name)}: ${n}</span>`).join('')}${bad.size ? `<span style="--cc:var(--bad)">⚠️ ${bad.size} yakın oturma</span>` : ''}</div>
+  let html = `<div class="mix">${Object.entries(mix).map(([cid, n]) => {
+    var _OA$classes$get;
+    return `<span style="--cc:${colorOf(cid)}">${esc(((_OA$classes$get = OA.classes.get(cid)) == null) ? void 0 : _OA$classes$get.name)}: ${n}</span>`;
+  }).join('')}${bad.size ? `<span style="--cc:var(--bad)">⚠️ ${bad.size} yakın oturma</span>` : ''}</div>
     <div class="room"><div class="board">TAHTA</div><div class="rows">`;
   for (let r = 0; r < s.rows; r++) {
     html += `<div class="drow"><span class="rl">${r + 1}</span>`;
@@ -239,7 +254,7 @@ $('#view').addEventListener('click', e => {
   selSeat = null; save(); renderView();
 });
 $('#btnDist').onclick = distribute;
-$('#front')?.addEventListener('input', e => { S.front = e.target.value; save(); });
+((_$2 = $('#front')) == null) || _$2.addEventListener('input', e => { S.front = e.target.value; save(); });
 
 // ---------- Yazdırma ----------
 $('#btnPrint').onclick = () => {
