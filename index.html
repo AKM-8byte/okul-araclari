@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cloudflareinsights.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Okul Araçları</title>
 <link rel="stylesheet" href="assets/fonts.css">
@@ -112,9 +112,11 @@
   <div id="backupNote"></div>
 
   <div id="tools"></div>
-  <p class="foot">Okul Araçları · Veriler tarayıcınızda saklanır, hiçbir yere gönderilmez. · <a href="#" id="bkLink">💾 Yedekle / Geri yükle</a> · <a href="#" id="abLink">ℹ️ Hakkında</a><span id="instWrap"> · <a href="#" id="instLink">📲 Uygulama olarak kur</a></span></p>
+  <p class="foot">Okul Araçları · Öğrenci ve sınıf verileri tarayıcınızda kalır. Ana sayfa ziyaretleri Cloudflare Web Analytics ile ölçülür. · <a href="#" id="bkLink">💾 Yedekle / Geri yükle</a> · <a href="#" id="abLink">ℹ️ Hakkında</a><span id="instWrap"> · <a href="#" id="instLink">📲 Uygulama olarak kur</a></span></p>
 </main>
 
 <script src="assets/js/index.js"></script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "ff8c93ba642e4e8bb382930ffbf08553"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
